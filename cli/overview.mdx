@@ -1,0 +1,75 @@
+---
+title: 'CLI Overview'
+description: 'Command-line interface for managing Metadb instances'
+---
+
+## Introduction
+
+The Metadb CLI provides a comprehensive set of commands for managing your Metadb data platform. All commands follow the pattern:
+
+```bash
+metadb <command> <arguments>
+```
+
+## Available Commands
+
+<CardGroup cols={2}>
+  <Card title="init" icon="flag" href="/cli/init">
+    Initialize a new Metadb instance
+  </Card>
+  <Card title="start / stop" icon="power-off" href="/cli/start-stop">
+    Start and stop the Metadb server
+  </Card>
+  <Card title="sync / endsync" icon="arrows-rotate" href="/cli/sync-endsync">
+    Manage data source synchronization
+  </Card>
+  <Card title="upgrade" icon="arrow-up" href="/cli/upgrade">
+    Upgrade to the latest Metadb version
+  </Card>
+</CardGroup>
+
+## Global Options
+
+Most commands support these common options:
+
+<ParamField path="-D, --dir" type="string" required>
+  Data directory path for the Metadb instance
+</ParamField>
+
+<ParamField path="-v, --verbose" type="boolean">
+  Enable verbose output for detailed logging
+</ParamField>
+
+<ParamField path="--trace" type="boolean">
+  Enable extremely verbose output (development mode only)
+</ParamField>
+
+## Getting Help
+
+For detailed help on any command:
+
+```bash
+metadb help <command>
+```
+
+## Version Information
+
+Check your installed Metadb version:
+
+```bash
+metadb version
+```
+
+<Note>
+  The CLI requires the data directory to be specified for most operations using the `-D` or `--dir` flag.
+</Note>
+
+## Environment Variables
+
+<ParamField path="METADB_COLOR" type="string">
+  Controls color output in terminal. Options: `always`, `auto`, or `never`
+</ParamField>
+
+<ParamField path="METADB_DEV" type="string">
+  Set to `on` to enable development mode with additional debugging options
+</ParamField>

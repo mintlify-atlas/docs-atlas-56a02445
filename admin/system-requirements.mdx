@@ -1,0 +1,60 @@
+---
+title: System Requirements
+description: Hardware and software requirements for running Metadb
+---
+
+## Hardware Requirements
+
+Metadb has minimal hardware requirements for deployment:
+
+- **Architecture**: x86-64 (AMD64)
+- **Memory**: 1 GB minimum
+
+## Software Requirements
+
+### Operating System
+
+- **Linux** (required)
+
+### Database System
+
+- **PostgreSQL** 15 or later ([postgresql.org](https://www.postgresql.org/))
+
+### Build Dependencies
+
+If building Metadb from source, install these dependencies:
+
+- **GCC C compiler** 9 or later ([gcc.gnu.org](https://gcc.gnu.org/))
+- **Ragel** 6 ([colm.net/open-source/ragel](https://www.colm.net/open-source/ragel/))
+- **Go** 1.21 or later ([go.dev](https://go.dev/))
+
+## PostgreSQL Configuration
+
+<Warning>
+Proper PostgreSQL configuration is critical for optimal Metadb performance.
+</Warning>
+
+Configure the following PostgreSQL parameters for the Metadb database:
+
+```ini
+autovacuum_analyze_scale_factor = 0.01
+autovacuum_max_workers = 1
+autovacuum_vacuum_cost_delay = 0
+autovacuum_vacuum_insert_scale_factor = 0.01
+autovacuum_vacuum_scale_factor = 0.01
+checkpoint_timeout = 3600
+cpu_tuple_cost = 0.03
+default_statistics_target = 1000
+effective_io_concurrency = 1
+idle_in_transaction_session_timeout = 60000
+idle_session_timeout = 86400000
+maintenance_work_mem = 1000000
+max_wal_size = 10240
+shared_buffers = 1250000
+statement_timeout = 3600000
+work_mem = 350000
+```
+
+<Note>
+These settings are optimized for Metadb's workload patterns and data synchronization requirements.
+</Note>

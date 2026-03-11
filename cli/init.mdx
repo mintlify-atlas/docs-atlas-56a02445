@@ -1,0 +1,140 @@
+---
+title: 'metadb init'
+description: 'Initialize a new Metadb instance'
+---
+
+## Overview
+
+The `metadb init` command creates a new Metadb data directory and configuration file. This is the first step when setting up a new Metadb instance.
+
+## Syntax
+
+```bash
+metadb init [options]
+```
+
+## Options
+
+<ParamField path="-D, --dir" type="string" required>
+  Path to the data directory to create. This directory will store configuration and temporary data.
+  
+  ```bash
+  metadb init -D /home/metadb/data
+  ```
+</ParamField>
+
+<ParamField path="-v, --verbose" type="boolean">
+  Enable verbose output to see detailed information during initialization.
+  
+  ```bash
+  metadb init -D data --verbose
+  ```
+</ParamField>
+
+<ParamField path="--trace" type="boolean">
+  Enable extremely verbose output for debugging (requires `METADB_DEV=on`).
+</ParamField>
+
+## What It Does
+
+When you run `metadb init`, the command:
+
+1. Creates the specified data directory if it doesn't exist
+2. Generates a `metadb.conf` configuration file in the data directory
+3. Sets up the directory structure for Metadb operations
+
+## Configuration File
+
+The generated `metadb.conf` file will have this structure:
+
+```ini
+[main]
+host = 
+port = 
+database = 
+superuser = 
+superuser_password = 
+systemuser = 
+systemuser_password = 
+sslmode = 
+```
+
+### Required Configuration
+
+After running `init`, you must edit `metadb.conf` to provide:
+
+<ParamField path="host" type="string" required>
+  PostgreSQL server hostname
+</ParamField>
+
+<ParamField path="port" type="integer" required>
+  PostgreSQL server port (typically 5432)
+</ParamField>
+
+<ParamField path="database" type="string" required>
+  Database name (must be `metadb` or start with `metadb_`)
+</ParamField>
+
+<ParamField path="superuser" type="string" required>
+  Database superuser account (e.g., `postgres`)
+</ParamField>
+
+<ParamField path="superuser_password" type="string" required>
+  Password for the superuser account
+</ParamField>
+
+<ParamField path="systemuser" type="string" required>
+  Database user that owns the Metadb database
+</ParamField>
+
+<ParamField path="systemuser_password" type="string" required>
+  Password for the systemuser account
+</ParamField>
+
+<ParamField path="sslmode" type="string" required>
+  SSL mode for database connection (should be `require` or stronger)
+</ParamField>
+
+## Example
+
+<CodeGroup>
+```bash Basic
+metadb init -D data
+```
+
+```bash With Absolute Path
+metadb init -D /home/metadb/data
+```
+
+```bash Verbose Output
+metadb init -D data --verbose
+```
+</CodeGroup>
+
+## Example Configuration
+
+After initialization, edit `data/metadb.conf`:
+
+```ini
+[main]
+host = db.example.com
+port = 5432
+database = metadb
+superuser = postgres
+superuser_password = zpreCaWS7S79dt82zgvD
+systemuser = mdbadmin
+systemuser_password = ZHivGie5juxGJZmTObHU
+sslmode = require
+```
+
+<Warning>
+  Metadb assumes that the database, superuser, and systemuser already exist in PostgreSQL. Create these before starting the server.
+</Warning>
+
+## Next Steps
+
+After initialization and configuration:
+
+1. Ensure PostgreSQL is properly configured
+2. Verify database users and permissions exist
+3. Start the server with `metadb start`

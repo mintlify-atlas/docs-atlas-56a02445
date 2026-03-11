@@ -1,0 +1,222 @@
+---
+title: 'metadb start / stop'
+description: 'Start and stop the Metadb server'
+---
+
+## metadb start
+
+Starts the Metadb server to begin processing streaming data and serving client connections.
+
+### Syntax
+
+```bash
+metadb start [options]
+```
+
+### Options
+
+<ParamField path="-D, --dir" type="string" required>
+  Path to the Metadb data directory. Must already exist and contain a valid `metadb.conf` file.
+  
+  ```bash
+  metadb start -D /home/metadb/data
+  ```
+</ParamField>
+
+<ParamField path="-l, --log" type="string">
+  File path for server log output. If not specified, logs are written to stderr.
+  
+  ```bash
+  metadb start -D data -l metadb.log
+  ```
+</ParamField>
+
+<ParamField path="-p, --port" type="string" default="8550">
+  Port number for the server to listen on.
+  
+  ```bash
+  metadb start -D data -p 8550
+  ```
+</ParamField>
+
+<ParamField path="--debug" type="boolean">
+  Enable detailed logging for troubleshooting.
+  
+  ```bash
+  metadb start -D data --debug
+  ```
+</ParamField>
+
+<ParamField path="--trace" type="boolean">
+  Enable extremely detailed logging (requires `METADB_DEV=on`).
+</ParamField>
+
+<ParamField path="--uuopt" type="boolean">
+  Enable "unnecessary update" optimization to improve performance by skipping redundant updates.
+  
+  ```bash
+  metadb start -D data --uuopt
+  ```
+</ParamField>
+
+<ParamField path="--memlimit" type="float" default="1.0">
+  Approximate memory usage limit in GiB. Helps prevent excessive memory consumption.
+  
+  ```bash
+  metadb start -D data --memlimit 2.5
+  ```
+</ParamField>
+
+<ParamField path="--nokcommit" type="boolean">
+  Do not commit Kafka offsets (development mode only).
+</ParamField>
+
+<ParamField path="--logsource" type="string">
+  Log source messages to specified file (development mode only).
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```bash Basic Start
+metadb start -D data
+```
+
+```bash Background with Logging
+nohup metadb start -D data -l metadb.log &
+```
+
+```bash Custom Port and Memory Limit
+metadb start -D data -p 9000 --memlimit 4
+```
+
+```bash Debug Mode
+metadb start -D data -l debug.log --debug
+```
+</CodeGroup>
+
+### Server Behavior
+
+- The server listens on `127.0.0.1` (localhost) by default
+- Default port is `8550`
+- Processes streaming data from configured Kafka sources
+- Accepts client connections via PostgreSQL protocol
+
+<Note>
+  The data directory must be specified and must already exist. Run `metadb init` first if you haven't created a data directory.
+</Note>
+
+---
+
+## metadb stop
+
+Gracefully shuts down the running Metadb server.
+
+### Syntax
+
+```bash
+metadb stop [options]
+```
+
+### Options
+
+<ParamField path="-D, --dir" type="string" required>
+  Path to the Metadb data directory of the running server.
+  
+  ```bash
+  metadb stop -D /home/metadb/data
+  ```
+</ParamField>
+
+<ParamField path="-v, --verbose" type="boolean">
+  Enable verbose output during shutdown.
+  
+  ```bash
+  metadb stop -D data --verbose
+  ```
+</ParamField>
+
+<ParamField path="--trace" type="boolean">
+  Enable extremely verbose output (requires `METADB_DEV=on`).
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```bash Basic Stop
+metadb stop -D data
+```
+
+```bash Verbose Stop
+metadb stop -D data --verbose
+```
+</CodeGroup>
+
+### Important Notes
+
+<Warning>
+  Stopping or restarting the server may delay scheduled data updates or cause them to restart. Plan maintenance windows accordingly.
+</Warning>
+
+---
+
+## Running with systemd
+
+For production deployments, configure Metadb as a systemd service:
+
+### Service Configuration
+
+Create `/etc/systemd/system/metadb.service`:
+
+```ini
+[Unit]
+Description=Metadb
+After=network.target remote-fs.target
+
+[Service]
+Type=simple
+User=metadb
+ExecStart=/bin/bash -ce "exec /home/metadb/bin/metadb start -D /home/metadb/data -l /home/metadb/metadb.log"
+Restart=on-abort
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### systemd Commands
+
+<CodeGroup>
+```bash Enable Service
+systemctl enable metadb
+```
+
+```bash Start Service
+systemctl start metadb
+```
+
+```bash Stop Service
+systemctl stop metadb
+```
+
+```bash Check Status
+systemctl status metadb
+```
+
+```bash View Logs
+journalctl -u metadb -f
+```
+</CodeGroup>
+
+---
+
+## Connecting to the Server
+
+Once the server is running, connect using `psql`:
+
+```bash
+psql -X -h localhost -d metadb -p 8550
+```
+
+<Note>
+  Metadb implements part of the PostgreSQL protocol to allow `psql` as a client. It is not a full database system.
+</Note>

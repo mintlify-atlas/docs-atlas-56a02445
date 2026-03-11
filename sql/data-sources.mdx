@@ -1,0 +1,186 @@
+---
+title: "Data Sources"
+description: "Manage external data sources with CREATE, ALTER, and DROP commands"
+---
+
+Data sources in Metadb represent external streaming data connections, typically from Kafka topics. These commands allow you to configure and manage how Metadb connects to and consumes data from these sources.
+
+## Create Data Source
+
+Define a new external data source.
+
+### Syntax
+
+```sql
+create data source source_name type source_type
+    options ( option 'value' [, ... ] )
+```
+
+### Parameters
+
+<ParamField path="source_name" type="string" required>
+  A unique name for the data source to be created.
+</ParamField>
+
+<ParamField path="source_type" type="string" required>
+  The type of data source. Currently only `kafka` is supported.
+</ParamField>
+
+<ParamField path="options" type="object" required>
+  Connection settings and configuration options for the data source.
+</ParamField>
+
+### Options for Kafka Data Sources
+
+<ParamField path="brokers" type="string" required>
+  Kafka bootstrap servers (comma-separated list).
+</ParamField>
+
+<ParamField path="topics" type="string" required>
+  Regular expressions matching Kafka topics to read (comma-separated list).
+</ParamField>
+
+<ParamField path="consumer_group" type="string" required>
+  Kafka consumer group ID.
+</ParamField>
+
+<ParamField path="security" type="string" default="ssl">
+  Security protocol: `'ssl'` or `'plaintext'`. The default is `'ssl'`.
+</ParamField>
+
+<ParamField path="schema_pass_filter" type="string">
+  Regular expressions matching schema names to accept (comma-separated list).
+</ParamField>
+
+<ParamField path="schema_stop_filter" type="string">
+  Regular expressions matching schema names to ignore (comma-separated list).
+</ParamField>
+
+<ParamField path="table_stop_filter" type="string">
+  Regular expressions matching table names to ignore (comma-separated list).
+</ParamField>
+
+<ParamField path="trim_schema_prefix" type="string">
+  Prefix to remove from schema names.
+</ParamField>
+
+<ParamField path="add_schema_prefix" type="string">
+  Prefix to add to schema names.
+</ParamField>
+
+<ParamField path="map_public_schema" type="string">
+  Set a new target schema for tables originating in the `public` schema. For these tables, `add_schema_prefix` will not be added to the target schema if `map_public_schema` is set.
+</ParamField>
+
+<ParamField path="module" type="string">
+  Name of pre-defined configuration.
+</ParamField>
+
+### Synchronization Process
+
+<Note>
+The new data source starts out in synchronizing mode, which pauses periodic transforms and running external SQL. After no new snapshot records have been received for a significant period of time, the message "source snapshot complete (deadline exceeded)" will be written to the log.
+</Note>
+
+To complete the synchronization:
+
+1. Stop the Metadb server
+2. Run `metadb endsync`
+3. Start the Metadb server again
+
+### Example
+
+Create `sensor` as a `kafka` data source:
+
+```sql
+create data source sensor type kafka options (
+    brokers 'kafka:29092',
+    topics '^metadb_sensor_1\.',
+    consumer_group 'metadb_sensor_1_1',
+    add_schema_prefix 'sensor_',
+    table_stop_filter '^testing\.air_temp$,^testing\.air_temp_avg$'
+);
+```
+
+## Alter Data Source
+
+Change the configuration of an existing data source.
+
+### Syntax
+
+```sql
+alter data source source_name
+    options ( [ add | set | drop ] option ['value'] [, ... ] )
+```
+
+### Parameters
+
+<ParamField path="source_name" type="string" required>
+  The name of an existing data source.
+</ParamField>
+
+<ParamField path="options" type="object" required>
+  Connection settings and configuration options to modify. Use `add`, `set`, or `drop` to specify the operation.
+</ParamField>
+
+<Warning>
+`alter data source` currently requires restarting the server before it will take effect.
+</Warning>
+
+### Example
+
+Change the consumer group:
+
+```sql
+alter data source sensor options (set consumer_group 'metadb_sensor_1');
+```
+
+## Drop Data Source
+
+Remove a data source configuration.
+
+### Syntax
+
+```sql
+drop data source source_name
+```
+
+### Parameters
+
+<ParamField path="source_name" type="string" required>
+  The name of an existing data source.
+</ParamField>
+
+<Warning>
+`drop data source` currently requires restarting the server before it will take effect.
+</Warning>
+
+### Example
+
+Drop a data source:
+
+```sql
+drop data source sensor;
+```
+
+## List Data Sources
+
+View all configured data sources:
+
+```sql
+list data_sources;
+```
+
+## See Also
+
+<CardGroup cols={2}>
+
+<Card title="Data Mappings" icon="diagram-project" href="/sql/data-mappings">
+  Transform JSON data with data mappings
+</Card>
+
+<Card title="System Commands" icon="terminal" href="/sql/system-commands">
+  View system status and configuration
+</Card>
+
+</CardGroup>

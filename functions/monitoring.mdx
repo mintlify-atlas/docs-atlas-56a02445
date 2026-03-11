@@ -1,0 +1,213 @@
+---
+title: "Monitoring Functions"
+description: "Monitor system logs and running queries in Metadb"
+---
+
+## mdblog()
+
+Returns recent log messages from the Metadb system. You can optionally specify a time interval to filter logs.
+
+### Signature
+
+<ParamField path="interval" type="interval" optional>
+  The time period to retrieve logs from (e.g., '1 hour', '30 minutes'). If omitted, returns logs from the past 24 hours.
+</ParamField>
+
+<ResponseField name="Return Type" type="table">
+  Returns a table with the following columns:
+  
+  <ParamField path="log_time" type="timestamptz(3)">
+    The timestamp when the log entry was created (with millisecond precision)
+  </ParamField>
+  
+  <ParamField path="error_severity" type="text">
+    The severity level of the log message: INFO, WARNING, ERROR, or FATAL (ordered from least to most severe)
+  </ParamField>
+  
+  <ParamField path="message" type="text">
+    The log message content
+  </ParamField>
+</ResponseField>
+
+### Usage
+
+```sql
+-- Logs from past hour
+select * from mdblog('1 hour');
+
+-- Logs from past 24 hours (default)
+select * from mdblog();
+
+-- Logs from past 30 minutes
+select * from mdblog('30 minutes');
+```
+
+### Example Output
+
+```
+          log_time          | error_severity |              message              
+----------------------------+----------------+-----------------------------------
+ 2024-03-11 10:15:23.456-05 | INFO           | Stream processor started
+ 2024-03-11 10:20:45.123-05 | WARNING        | High memory usage detected
+ 2024-03-11 10:25:10.789-05 | ERROR          | Connection timeout to Kafka broker
+(3 rows)
+```
+
+### Use Cases
+
+<AccordionGroup>
+  <Accordion title="Troubleshooting Issues">
+    Check recent errors when investigating system problems:
+    
+    ```sql
+    select * from mdblog('1 hour')
+    where error_severity in ('ERROR', 'FATAL')
+    order by log_time desc;
+    ```
+  </Accordion>
+  
+  <Accordion title="Monitoring Warnings">
+    Monitor warning messages to catch potential issues early:
+    
+    ```sql
+    select log_time, message
+    from mdblog('24 hours')
+    where error_severity = 'WARNING';
+    ```
+  </Accordion>
+  
+  <Accordion title="Tracking Events">
+    Search logs for specific events or patterns:
+    
+    ```sql
+    select * from mdblog('1 hour')
+    where message like '%snapshot%'
+    order by log_time;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+  Log entries are also stored in the `metadb.log` table. Use `mdblog()` for quick access to recent entries, or query `metadb.log` directly for more advanced filtering.
+</Warning>
+
+---
+
+## ps()
+
+Returns information about currently running query processes, similar to the Unix `ps` command.
+
+### Signature
+
+<ResponseField name="Return Type" type="table">
+  Returns a table with the following columns:
+  
+  <ParamField path="dbname" type="text">
+    The database name the query is running against
+  </ParamField>
+  
+  <ParamField path="username" type="text">
+    The user executing the query
+  </ParamField>
+  
+  <ParamField path="state" type="text">
+    The current state of the process (e.g., 'active', 'idle', 'idle in transaction')
+  </ParamField>
+  
+  <ParamField path="realtime" type="text">
+    The elapsed wall-clock time the query has been running
+  </ParamField>
+  
+  <ParamField path="query" type="text">
+    The SQL query text being executed
+  </ParamField>
+</ResponseField>
+
+### Usage
+
+```sql
+select * from ps();
+```
+
+### Example Output
+
+```
+  dbname  | username | state  | realtime |              query               
+----------+----------+--------+----------+----------------------------------
+ metadb   | admin    | active | 00:01:23 | select * from library.patron__
+ metadb   | analyst  | idle   | 00:00:00 | 
+(2 rows)
+```
+
+### Use Cases
+
+<AccordionGroup>
+  <Accordion title="Monitor Active Queries">
+    See which queries are currently executing:
+    
+    ```sql
+    select username, realtime, query
+    from ps()
+    where state = 'active';
+    ```
+  </Accordion>
+  
+  <Accordion title="Find Long-Running Queries">
+    Identify queries that have been running for an extended period:
+    
+    ```sql
+    select * from ps()
+    where state = 'active'
+    order by realtime desc;
+    ```
+  </Accordion>
+  
+  <Accordion title="User Activity Overview">
+    See what each user is currently doing:
+    
+    ```sql
+    select username, count(*) as connections, 
+           count(*) filter (where state = 'active') as active_queries
+    from ps()
+    group by username;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  The `ps()` function shows processes across all databases. Filter by `dbname` if you only want to see activity in a specific database.
+</Note>
+
+## Severity Levels
+
+Log messages in `mdblog()` use the following severity levels (from least to most severe):
+
+<ResponseField name="INFO">
+  Informational messages about normal operations (e.g., "Stream processor started")
+</ResponseField>
+
+<ResponseField name="WARNING">
+  Warnings about potential issues that don't prevent operation (e.g., "High memory usage")
+</ResponseField>
+
+<ResponseField name="ERROR">
+  Errors that affect specific operations but don't crash the system (e.g., "Connection timeout")
+</ResponseField>
+
+<ResponseField name="FATAL">
+  Critical errors that may cause system shutdown or data loss
+</ResponseField>
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="metadb.log Table" icon="table" href="/tables/log">
+    Query the complete log history
+  </Card>
+  <Card title="System Info Functions" icon="info" href="/functions/system-info">
+    Get version and user information
+  </Card>
+  <Card title="metadb.table_update" icon="clock" href="/tables/table-update">
+    Track table update statistics
+  </Card>
+</CardGroup>

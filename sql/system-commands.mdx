@@ -1,0 +1,360 @@
+---
+title: "System Commands"
+description: "System configuration, table management, and data purging commands"
+---
+
+Metadb extends SQL with commands for system administration, configuration management, and table operations. These commands are only available when connecting to the Metadb server.
+
+## Alter System
+
+Change a server configuration parameter.
+
+### Syntax
+
+```sql
+alter system set configuration_parameter = 'value'
+```
+
+### Parameters
+
+<ParamField path="configuration_parameter" type="string" required>
+  Name of a configuration parameter.
+</ParamField>
+
+<ParamField path="value" type="string" required>
+  New value of the parameter. This is always a string constant.
+</ParamField>
+
+<Note>
+Some parameters require restarting the server before they will take effect. See the Configuration Parameters reference for details on each parameter.
+</Note>
+
+### Available Configuration Parameters
+
+<Accordion title="checkpoint_segment_size">
+  Sets the maximum number of change events processed before a checkpoint occurs.
+  
+  - **Default**: `'3000'`
+  - **Requires restart**: Yes
+  
+  ```sql
+  alter system set checkpoint_segment_size = '5000';
+  ```
+</Accordion>
+
+<Accordion title="max_poll_interval">
+  Sets the timeout in milliseconds for the interval between polls of a Kafka data source.
+  
+  - **Default**: `'1800000'` (30 minutes)
+  - **Requires restart**: Yes
+  
+  ```sql
+  alter system set max_poll_interval = '2400000';
+  ```
+</Accordion>
+
+<Accordion title="external_sql_folio">
+  Sets the Git reference in the folio-analytics repository for running external SQL.
+  
+  - **Default**: `''` (disabled)
+  - **Requires restart**: No
+  
+  ```sql
+  alter system set external_sql_folio = 'refs/tags/v1.8.0';
+  ```
+</Accordion>
+
+<Accordion title="external_sql_reshare">
+  Sets the Git reference in the folio-reshare repository for running external SQL.
+  
+  - **Default**: `''` (disabled)
+  - **Requires restart**: No
+  
+  ```sql
+  alter system set external_sql_reshare = 'refs/tags/v2.0.0';
+  ```
+</Accordion>
+
+### Example
+
+```sql
+alter system set kafka_sync_concurrency = '1';
+```
+
+## Alter Table
+
+Change a table definition for tables extracted from data sources.
+
+### Syntax
+
+```sql
+alter table table_name action
+
+where action is one of:
+    add column column_name data_type
+    alter column column_name type data_type
+```
+
+### Parameters
+
+<ParamField path="table_name" type="string" required>
+  Schema-qualified name of a main table.
+</ParamField>
+
+<ParamField path="column_name" type="string" required>
+  Name of a column to add or alter.
+</ParamField>
+
+<ParamField path="data_type" type="string" required>
+  The (new) data type of the column. Types currently supported are `text` and `uuid`.
+</ParamField>
+
+<Note>
+Due to concurrency control, `alter table` acquires stream processing or table locks to execute safely. It automatically waits until it can continue.
+</Note>
+
+### Examples
+
+#### Add a Column
+
+```sql
+alter table library.patrongroup__ add column description text;
+```
+
+#### Change Column Type to UUID
+
+```sql
+alter table library.patron__ alter column patrongroup_id type uuid;
+```
+
+## List Commands
+
+Show system configurations and variables.
+
+### Syntax
+
+```sql
+list name
+```
+
+### Available List Commands
+
+<ParamField path="config" type="keyword">
+  Display server configuration parameter settings.
+  
+  ```sql
+  list config;
+  ```
+</ParamField>
+
+<ParamField path="data_mappings" type="keyword">
+  Display configured data mappings.
+  
+  ```sql
+  list data_mappings;
+  ```
+</ParamField>
+
+<ParamField path="data_origins" type="keyword">
+  Display configured data origins.
+  
+  ```sql
+  list data_origins;
+  ```
+</ParamField>
+
+<ParamField path="data_sources" type="keyword">
+  Display configured data sources.
+  
+  ```sql
+  list data_sources;
+  ```
+</ParamField>
+
+<ParamField path="status" type="keyword">
+  Display current status of system components.
+  
+  ```sql
+  list status;
+  ```
+</ParamField>
+
+### Example
+
+```sql
+list status;
+```
+
+## Purge Data
+
+Permanently delete data or database objects.
+
+### Syntax
+
+```sql
+purge data drop table table_name [, ... ]
+```
+
+<Warning>
+**DESTRUCTIVE OPERATION**: `purge data` deletes data permanently. This action cannot be undone.
+</Warning>
+
+### Parameters
+
+<ParamField path="table_name" type="string" required>
+  The schema-qualified name of the main table to drop. Multiple tables can be specified, separated by commas.
+</ParamField>
+
+### Description
+
+The `purge data drop table` command removes specified main tables. This also removes the corresponding current tables due to the parent-child relationship.
+
+<Warning>
+**Cascading Effect**: Dropping a main table (e.g., `table1__`) automatically drops its associated current table (e.g., `table1`).
+</Warning>
+
+<Note>
+Due to concurrency control, `purge data drop table` acquires stream processing or table locks to execute safely. It automatically waits until it can continue.
+</Note>
+
+### Examples
+
+#### Remove a Single Table
+
+```sql
+purge data drop table library.old_table__;
+```
+
+#### Remove Multiple Tables
+
+Remove main tables `table1__` and `table2__` along with their corresponding current tables:
+
+```sql
+purge data drop table library.table1__, library.table2__;
+```
+
+## Table Naming Conventions
+
+<Tabs>
+  <Tab title="Main Tables">
+    Main tables store the complete history of all changes:
+    - Named with double underscore suffix: `table_name__`
+    - Contain all record versions over time
+    - Used for historical queries and time-travel
+    
+    Example: `library.patrongroup__`
+  </Tab>
+  
+  <Tab title="Current Tables">
+    Current tables store only the latest version of each record:
+    - Named without suffix: `table_name`
+    - Contain only current state
+    - Automatically updated from main tables
+    - Cannot exist without the parent main table
+    
+    Example: `library.patrongroup`
+  </Tab>
+</Tabs>
+
+## System Monitoring
+
+Use these commands to monitor and manage your Metadb instance:
+
+### Check Configuration
+
+```sql
+-- View all configuration parameters
+list config;
+
+-- View system status
+list status;
+```
+
+### View Data Sources
+
+```sql
+-- List all configured data sources
+list data_sources;
+
+-- List all data mappings
+list data_mappings;
+```
+
+### Monitor System Activity
+
+```sql
+-- View recent log messages
+select * from mdblog('1 hour');
+
+-- View current query processes
+select * from ps();
+
+-- Check table update status
+select * from metadb.table_update;
+```
+
+## Best Practices
+
+<Accordion title="Configuration Changes">
+  Always check if a configuration parameter requires a server restart. Test configuration changes in a non-production environment first.
+</Accordion>
+
+<Accordion title="Table Alterations">
+  Plan table schema changes carefully. Use `alter table` during maintenance windows when possible, as it may need to wait for locks.
+</Accordion>
+
+<Accordion title="Data Purging">
+  **Double-check before purging**: Always verify the table names before running `purge data`. Consider backing up data first. Document why data is being purged.
+</Accordion>
+
+<Accordion title="Regular Status Checks">
+  Monitor system status regularly using `list status` and `list config`. This helps identify configuration drift and system issues early.
+</Accordion>
+
+## Configuration Management Workflow
+
+<Steps>
+  <Step title="Review Current Configuration">
+    ```sql
+    list config;
+    ```
+  </Step>
+  
+  <Step title="Update Parameter">
+    ```sql
+    alter system set checkpoint_segment_size = '5000';
+    ```
+  </Step>
+  
+  <Step title="Restart if Required">
+    Check if the parameter requires a server restart. If yes, plan and execute the restart.
+  </Step>
+  
+  <Step title="Verify Change">
+    ```sql
+    list config;
+    ```
+  </Step>
+</Steps>
+
+## See Also
+
+<CardGroup cols={2}>
+
+<Card title="Configuration Parameters" icon="gear" href="/config/parameters">
+  Detailed reference for all configuration parameters
+</Card>
+
+<Card title="System Functions" icon="function" href="/functions/system-info">
+  System information and monitoring functions
+</Card>
+
+<Card title="System Tables" icon="table" href="/tables/base-table">
+  System tables for metadata and monitoring
+</Card>
+
+<Card title="Data Sources" icon="database" href="/sql/data-sources">
+  Configure and manage data sources
+</Card>
+
+</CardGroup>

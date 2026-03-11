@@ -1,0 +1,105 @@
+---
+title: Resynchronization
+description: Re-streaming data when a Kafka data stream fails
+---
+
+## Overview
+
+If a Kafka data stream fails and cannot be resumed, it may be necessary to re-stream a complete snapshot of the data to Metadb. This synchronization procedure allows Metadb to accept re-streamed data and synchronize with the source.
+
+<Note>
+**During synchronization:**
+- The Metadb database continues to be available to users
+- Streaming updates will be slower than usual
+- There may temporarily be missing records (until re-streamed) or "extra" records (recently deleted in source)
+- Periodic transforms and external SQL are paused
+</Note>
+
+## Resynchronization Procedure
+
+<Steps>
+  <Step title="Update data source configuration">
+    Update the `topics` and `consumer_group` configuration settings for the new data stream:
+    
+    ```sql
+    ALTER DATA SOURCE sensor OPTIONS
+        (SET topics '^metadb_sensor_2\.', SET consumer_group 'metadb_sensor_2_1');
+    ```
+    
+    <Warning>
+    **Do not restart the Metadb server.** Continue directly to Step 2.
+    </Warning>
+  </Step>
+
+  <Step title="Stop server and run sync">
+    Stop the Metadb server and run `metadb sync` before starting it again:
+    
+    ```bash
+    metadb stop -D data
+    metadb sync -D data --source sensor
+    ```
+    
+    <Note>
+    This process may take a significant amount of time to run. The database generally remains available to users during this period.
+    </Note>
+  </Step>
+
+  <Step title="Start the server">
+    Start the Metadb server to begin streaming the data:
+    
+    ```bash
+    nohup metadb start -D data -l metadb.log &
+    ```
+  </Step>
+
+  <Step title="Monitor snapshot completion">
+    Monitor the log file for the completion message. Metadb detects when snapshot data are no longer being received and writes:
+    
+    ```
+    source snapshot complete (deadline exceeded)
+    ```
+    
+    You can also check snapshot status using:
+    
+    ```sql
+    LIST STATUS;
+    ```
+  </Step>
+
+  <Step title="Run endsync">
+    Once the new data have finished (or nearly finished) re-streaming, stop the server and run `metadb endsync` to remove old data that have not been refreshed:
+    
+    ```bash
+    metadb stop -D data
+    metadb endsync -D data --source sensor
+    ```
+    
+    <Warning>
+    **You must run `endsync` to complete the synchronization process.**
+    </Warning>
+  </Step>
+
+  <Step title="Restart the server">
+    Start the server to resume normal operations:
+    
+    ```bash
+    nohup metadb start -D data -l metadb.log &
+    ```
+  </Step>
+</Steps>
+
+## Timing Considerations
+
+<Accordion title="When should I run endsync?">
+The timing of when to run `endsync` is up to the administrator, but it **must** be run to complete the synchronization process.
+
+In most cases, it will be more convenient for users if `endsync` is run:
+- **Too late** (delaying removal of deleted records) rather than
+- **Too early** (removing records before they have been re-streamed)
+
+The "source snapshot complete (deadline exceeded)" message in the log generally indicates a good time to run `endsync`.
+</Accordion>
+
+<Warning>
+Until a failed stream is re-streamed by following the process above, the Metadb database may continue to be unsynchronized with the source.
+</Warning>

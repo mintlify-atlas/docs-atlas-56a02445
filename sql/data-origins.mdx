@@ -1,0 +1,131 @@
+---
+title: "Data Origins"
+description: "Define and manage data origins for tagging records"
+---
+
+Data origins provide a way to tag and group records independently of their data sources. This is particularly useful when data sources are organized by collection method (e.g., geographic location in a sensor network) but you need to group data by logical categories.
+
+## Overview
+
+An origin name can be stored by Metadb in the `__origin` column to tag individual records. The use and meaning of origins are typically defined by:
+
+- Your application logic
+- A Metadb module
+- Custom business rules
+
+<Note>
+Data origins allow grouping data independently of data sources. This is useful when data sources are dictated by how data are collected (e.g., geographically in a sensor network), but you need different logical groupings.
+</Note>
+
+## Create Data Origin
+
+Define a new data origin.
+
+### Syntax
+
+```sql
+create data origin origin_name
+```
+
+### Parameters
+
+<ParamField path="origin_name" type="string" required>
+  A unique name for the data origin to be created.
+</ParamField>
+
+### Example
+
+Create a new origin for test data:
+
+```sql
+create data origin test_origin;
+```
+
+## List Data Origins
+
+View all configured data origins:
+
+```sql
+list data_origins;
+```
+
+## Using Data Origins
+
+Once created, origins can be referenced in your data processing and used to filter or group records. The `__origin` column in your tables will contain these origin identifiers.
+
+### Example Query
+
+Filter records by origin:
+
+```sql
+select * 
+from sensor.temperature
+where __origin = 'test_origin';
+```
+
+Group data by origin:
+
+```sql
+select __origin, count(*), avg(temperature)
+from sensor.temperature
+group by __origin;
+```
+
+## Use Cases
+
+<Accordion title="Multi-Tenant Applications">
+  Use origins to identify which tenant or organization a record belongs to, even when all tenants share the same data source.
+</Accordion>
+
+<Accordion title="Geographic Grouping">
+  Tag records with geographic origins (e.g., `'east_region'`, `'west_region'`) while collecting from location-based data sources.
+</Accordion>
+
+<Accordion title="Environment Separation">
+  Distinguish between production, staging, and test data flowing through the same infrastructure.
+</Accordion>
+
+<Accordion title="Data Classification">
+  Mark records with classification labels (e.g., `'public'`, `'internal'`, `'confidential'`) for access control purposes.
+</Accordion>
+
+## Data Origins vs Data Sources
+
+<Tabs>
+  <Tab title="Data Sources">
+    - Define **how** data is collected
+    - Represent physical or technical boundaries
+    - Examples: specific Kafka topics, database connections
+    - Cannot be changed after data is ingested
+  </Tab>
+  <Tab title="Data Origins">
+    - Define **what** the data represents
+    - Represent logical or business boundaries
+    - Examples: departments, projects, environments
+    - Can be reassigned or updated as needed
+  </Tab>
+</Tabs>
+
+## Best Practices
+
+<Note>
+**Plan Your Origin Strategy Early**: Define your origin naming scheme before ingesting data. Consistent naming makes querying and reporting much easier.
+</Note>
+
+<Warning>
+Origin names should be descriptive but concise. Avoid using sensitive information in origin names as they may appear in logs and metadata.
+</Warning>
+
+## See Also
+
+<CardGroup cols={2}>
+
+<Card title="Data Sources" icon="database" href="/sql/data-sources">
+  Configure external data sources
+</Card>
+
+<Card title="Access Control" icon="shield" href="/sql/access-control">
+  Grant and revoke access to data
+</Card>
+
+</CardGroup>

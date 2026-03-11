@@ -1,80 +1,243 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get Metadb up and running in minutes"
 ---
 
-## Get started in three steps
+This quickstart guide will help you set up Metadb, configure your first data source, and run your first queries.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
+Before you begin, ensure you have the following installed:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="PostgreSQL 15+" icon="database">
+    Metadb stores data in PostgreSQL 15 or later
+  </Card>
+  <Card title="Go 1.21+" icon="code">
+    Required to build Metadb from source
+  </Card>
+  <Card title="GCC 9+" icon="microchip">
+    C compiler for building dependencies
+  </Card>
+  <Card title="Ragel 6" icon="diagram-project">
+    State machine compiler for parsers
+  </Card>
 </CardGroup>
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  You'll also need a Kafka data source with Debezium configured. See the [Kafka Data Sources](/admin/kafka-data-sources) guide for details.
 </Note>
+
+## Installation
+
+<Steps>
+  <Step title="Set up Go workspace">
+    Configure your Go environment:
+    ```bash
+    export GOPATH=$HOME/go
+    ```
+  </Step>
+
+  <Step title="Clone and build Metadb">
+    Download the source code and compile:
+    ```bash
+    git clone https://github.com/metadb-project/metadb.git -b v1.4.0
+    cd metadb
+    ./build
+    ```
+    
+    The compiled binary will be in `bin/metadb`.
+  </Step>
+
+  <Step title="Prepare PostgreSQL database">
+    Create a database and users for Metadb:
+    ```sql
+    CREATE DATABASE metadb;
+    CREATE USER mdbadmin WITH PASSWORD 'your-password-here';
+    CREATE USER postgres; -- superuser if not exists
+    ```
+  </Step>
+
+  <Step title="Initialize Metadb">
+    Create the data directory and configuration:
+    ```bash
+    ./bin/metadb init -D data
+    ```
+    
+    This creates `data/metadb.conf` which you'll configure in the next step.
+  </Step>
+
+  <Step title="Configure database connection">
+    Edit `data/metadb.conf` with your PostgreSQL connection details:
+    ```ini
+    [main]
+    host = localhost
+    port = 5432
+    database = metadb
+    superuser = postgres
+    superuser_password = postgres-password
+    systemuser = mdbadmin
+    systemuser_password = mdbadmin-password
+    sslmode = require
+    ```
+  </Step>
+
+  <Step title="Start the Metadb server">
+    Launch the server:
+    ```bash
+    nohup ./bin/metadb start -D data -l metadb.log &
+    ```
+    
+    The server listens on port 8550 by default.
+  </Step>
+</Steps>
+
+## Create Your First Data Source
+
+Connect to Metadb using `psql`:
+
+```bash
+psql -X -h localhost -d metadb -p 8550
+```
+
+Create a Kafka data source:
+
+```sql
+create data source sensor type kafka options (
+    brokers 'kafka:29092',
+    topics '^metadb_sensor_1\.',
+    consumer_group 'metadb_sensor_1_1',
+    add_schema_prefix 'sensor_',
+    schema_stop_filter 'admin'
+);
+```
+
+<Info>
+  After creating a data source, Metadb enters synchronizing mode. When the initial snapshot completes, you'll see "source snapshot complete (deadline exceeded)" in the logs.
+</Info>
+
+## Complete Initial Synchronization
+
+After the snapshot finishes streaming:
+
+<Steps>
+  <Step title="Stop the server">
+    ```bash
+    ./bin/metadb stop -D data
+    ```
+  </Step>
+
+  <Step title="Run endsync">
+    ```bash
+    ./bin/metadb endsync -D data --source sensor
+    ```
+  </Step>
+
+  <Step title="Restart the server">
+    ```bash
+    nohup ./bin/metadb start -D data -l metadb.log &
+    ```
+  </Step>
+</Steps>
+
+## Query Your Data
+
+Reconnect to Metadb and explore the synchronized tables:
+
+```sql
+-- List all tables in the sensor schema
+SELECT table_name FROM information_schema.tables 
+WHERE table_schema = 'sensor_';
+
+-- Query current data from a table
+SELECT * FROM sensor_patrongroup LIMIT 10;
+
+-- Query historical data with all changes
+SELECT __start, __end, __current, id, groupname, description 
+FROM sensor_patrongroup__ 
+WHERE id = 15;
+```
+
+### Understanding Table Metadata
+
+Every Metadb table includes these metadata columns:
+
+- **`__id`** - Unique row identifier (Metadb-managed)
+- **`__start`** - When this version of the row became active
+- **`__end`** - When this version was superseded (or `9999-12-31` if current)
+- **`__current`** - Boolean indicating if this is the current version
+- **`__origin`** - Optional identifier for grouping related data
+
+<Tip>
+  Use current tables (without `__` suffix) for simple queries. Use main tables (with `__` suffix) for historical analysis.
+</Tip>
+
+## Configure JSON Transformation
+
+If your data includes JSON columns, you can automatically flatten them:
+
+```sql
+create data mapping for json
+    from table sensor_inventory__ column jsondata path '$'
+    to 't';
+```
+
+This creates transformed tables (`sensor_inventory__t` and `sensor_inventory_t`) with JSON fields as columns.
+
+## Common Commands
+
+Here are essential commands for working with Metadb:
+
+```bash
+# Check Metadb version
+./bin/metadb version
+
+# View help for any command
+./bin/metadb help start
+
+# Upgrade to a new version
+./bin/metadb upgrade -D data
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Core Concepts" icon="book-open" href="/concepts/data-sources">
+    Learn about data sources, table types, and transformations
+  </Card>
+  <Card title="Administration Guide" icon="server" href="/admin/configuration">
+    Configure Metadb for production use
+  </Card>
+  <Card title="User Guide" icon="user" href="/guides/querying-data">
+    Master querying and reporting techniques
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/cli/overview">
+    Explore all available CLI commands
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Server won't start">
+    Check the log file (`metadb.log`) for errors. Common issues:
+    - PostgreSQL connection failed (verify credentials in `metadb.conf`)
+    - Port 8550 already in use (use `--port` flag to change)
+    - Database permissions insufficient (ensure superuser and systemuser exist)
+  </Accordion>
+
+  <Accordion title="Data not appearing in tables">
+    Verify:
+    - Data source is created: `list data_sources;`
+    - Kafka topics are streaming: Check Kafka connector status
+    - Schema filters aren't blocking tables: Review `schema_stop_filter` and `table_stop_filter`
+  </Accordion>
+
+  <Accordion title="Synchronization taking too long">
+    This is normal for large datasets. Monitor progress:
+    ```sql
+    SELECT * FROM metadb.log ORDER BY log_time DESC LIMIT 10;
+    ```
+    Look for "source snapshot complete" message in logs.
+  </Accordion>
+</AccordionGroup>

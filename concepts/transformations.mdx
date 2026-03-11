@@ -1,0 +1,378 @@
+---
+title: Transformations
+description: Transform and reshape data with JSON extraction, data mappings, and automated SQL
+---
+
+Metadb provides powerful transformation capabilities to reshape data from your sources into analytics-ready tables. The most common transformation is extracting JSON fields into relational columns, but the system supports various data processing workflows.
+
+## JSON Transformations
+
+JSON transformations extract nested JSON objects and arrays into standard table columns, making the data easier to query and analyze.
+
+### Why Transform JSON?
+
+Consider querying JSON data without transformation:
+
+```sql
+select __id,
+       __start,
+       id,
+       jsonb_extract_path_text(jsondata, 'groupname') as groupname,
+       jsonb_extract_path_text(jsondata, 'description') as description
+    from library.patrongroup;
+```
+
+With transformation, the query becomes simpler:
+
+```sql
+select __id, __start, id, groupname, description 
+    from library.patrongroup__t;
+```
+
+<Info>
+Transformations improve both query simplicity and performance by eliminating the need for JSON extraction functions.
+</Info>
+
+## Creating Data Mappings
+
+Use the `create data mapping` command to define JSON transformations:
+
+```sql
+create data mapping for json
+    from table library.patrongroup__ column jsondata path '$'
+    to 't';
+```
+
+<Steps>
+  <Step title="Specify the mapping type">
+    Currently, `json` is the supported mapping type for extracting JSON fields.
+  </Step>
+  
+  <Step title="Identify the source table and column">
+    Specify the main table (ending in `__`) and the column containing JSON data.
+  </Step>
+  
+  <Step title="Define the JSON path">
+    Use JSONPath syntax to identify which object or array to transform:
+    - `'$'` = root object
+    - `'$.metadata'` = nested metadata object
+    - `'$.tags.tagList'` = array within tags object
+  </Step>
+  
+  <Step title="Choose a target identifier">
+    Provide a short identifier (lowercase, max 16 chars) that will be used in the transformed table name.
+  </Step>
+</Steps>
+
+### Generated Tables
+
+When you create a data mapping, Metadb generates two new tables:
+
+- **Main transformed table**: `table__{identifier}__` (with history)
+- **Current transformed table**: `table__{identifier}` (current records only)
+
+For example, mapping `patrongroup__` with identifier `'t'` creates:
+- `patrongroup__t__` (main transformed)
+- `patrongroup__t` (current transformed)
+
+## Nested JSON Transformations
+
+For nested JSON structures, create multiple mappings from the root down to nested elements:
+
+```sql
+-- Root object
+create data mapping for json
+    from table library.inventory__ column jsondata path '$'
+    to 't';
+
+-- Nested metadata object
+create data mapping for json
+    from table library.inventory__ column jsondata path '$.metadata'
+    to 'metadata';
+
+-- Tags object
+create data mapping for json
+    from table library.inventory__ column jsondata path '$.tags'
+    to 'tags';
+
+-- Array within tags
+create data mapping for json
+    from table library.inventory__ column jsondata path '$.tags.tagList'
+    to 'taglist';
+```
+
+<Note>
+An object or array will only be transformed if all its parent paths are also transformed. You must create mappings for `'$'` and `'$.tags'` before `'$.tags.tagList'` will be processed.
+</Note>
+
+### Transformation Hierarchy
+
+Visual representation of the example above:
+
+```
+$ (root)
+├── metadata
+└── tags
+    └── tagList
+```
+
+Each level requires its own data mapping.
+
+## Dynamic Schema Inference
+
+JSON transformations are **schemaless** - columns are inferred from the actual data rather than a predefined schema.
+
+<Tabs>
+  <Tab title="How It Works">
+    - Metadb scans JSON records as they stream in
+    - When a field is found, a column is created for it
+    - New fields discovered later automatically add new columns
+    - No manual schema definition required
+  </Tab>
+  
+  <Tab title="Benefits">
+    - **Flexible**: Adapts to schema changes in source data
+    - **Automatic**: No manual intervention for new fields
+    - **Complete**: All fields are extracted, not just predefined ones
+  </Tab>
+  
+  <Tab title="Considerations">
+    - A column only exists if at least one record contains that field
+    - New columns can appear at any time during streaming
+    - Query code should handle potentially missing columns gracefully
+  </Tab>
+</Tabs>
+
+## Example: Complete JSON Transformation
+
+Let's walk through a complete example:
+
+### Source Data
+
+```sql
+select __id, __start, id, jsondata from library.patrongroup;
+```
+
+| `__id` | `__start` | `id` | `jsondata` |
+|--------|-----------|------|------------|
+| 8 | 2022-04-18 19:27:18-00 | 15 | `{"groupname": "undergrad", "description": "Undergraduate Student"}` |
+| 4 | 2022-04-17 17:42:25-00 | 10 | `{"groupname": "graduate", "description": "Graduate Student"}` |
+
+### Create the Mapping
+
+```sql
+create data mapping for json
+    from table library.patrongroup__ column jsondata path '$'
+    to 't';
+```
+
+### Wait for Next Update
+
+<Info>
+The transformation takes effect when JSON data are next updated by the streaming process. You don't need to manually trigger it.
+</Info>
+
+### Query the Transformed Table
+
+```sql
+select __id, __start, id, groupname, description 
+    from library.patrongroup__t;
+```
+
+| `__id` | `__start` | `id` | `groupname` | `description` |
+|--------|-----------|------|-------------|---------------|
+| 2 | 2022-04-18 19:27:18-00 | 15 | undergrad | Undergraduate Student |
+| 5 | 2022-04-17 17:42:25-00 | 10 | graduate | Graduate Student |
+
+## Managing Data Mappings
+
+### List Configured Mappings
+
+```sql
+list data_mappings;
+```
+
+### Remove a Mapping
+
+```sql
+drop data mapping for json
+    from table library.inventory__ column jsondata path '$.tags.tagList';
+```
+
+<Note>
+Dropping a data mapping removes the configuration but does not delete the transformed tables. The tables will no longer be updated with new transformations.
+</Note>
+
+## External SQL Transformations
+
+Metadb can schedule external SQL files to run on a regular basis for custom transformations and derived tables.
+
+### Configuration
+
+External SQL is enabled automatically for certain modules (like "folio" or "reshare") when specified in the data source:
+
+```sql
+alter system set external_sql_folio = 'refs/tags/v1.8.0';
+```
+
+This tells Metadb to run SQL from the `folio-analytics` repository at the specified Git reference.
+
+### SQL File Format
+
+External SQL files should follow these guidelines:
+
+```sql
+--metadb:table library_patrons
+
+drop table if exists library_patrons;
+
+create table library_patrons as
+select p.id,
+       p.barcode,
+       g.groupname,
+       p.active
+    from library.patron__t p
+    join library.patrongroup__t g on p.patrongroup_id = g.id;
+```
+
+<Steps>
+  <Step title="Add the table directive">
+    Start with `--metadb:table <table_name>` to declare which table this SQL updates.
+  </Step>
+  
+  <Step title="Use empty lines as separators">
+    Separate SQL statements with empty lines.
+  </Step>
+  
+  <Step title="Omit schema names">
+    Don't specify a schema name in `create table`. Metadb will place it in the appropriate location.
+  </Step>
+  
+  <Step title="Reference Metadb tables">
+    Use fully-qualified names when reading from Metadb tables.
+  </Step>
+</Steps>
+
+### Monitoring External SQL
+
+Check when external SQL tables were last updated:
+
+```sql
+select * from metadb.table_update 
+    where table_name = 'library_patrons';
+```
+
+View the system log for execution details:
+
+```sql
+select * from mdblog() where message like '%external%';
+```
+
+## Data Type Conversions
+
+Metadb automatically converts data types in several scenarios:
+
+### Automatic Conversions (Record-at-a-Time)
+
+These conversions happen as records stream:
+
+| From Type | To numeric | To uuid | To jsonb | To text |
+|-----------|------------|---------|----------|--------|
+| boolean | | | | ✅ |
+| smallint | ✅ | | | ✅ |
+| integer | ✅ | | | ✅ |
+| bigint | ✅ | | | ✅ |
+| real | ✅ | | | ✅ |
+| double precision | ✅ | | | ✅ |
+| numeric | | | | ✅ |
+| date/time types | | | | ✅ |
+| uuid | | | | ✅ |
+| json | | | ✅ | ✅ |
+
+### Inferred Conversions
+
+Metadb can infer `uuid` type from `text` or `varchar` columns:
+
+```sql
+alter table library.patron__ alter column patrongroup_id type uuid;
+```
+
+<Info>
+Type inference analyzes existing data to safely convert columns to more specific types like UUID.
+</Info>
+
+## User-Defined Transformations
+
+Create custom transformation logic using database functions in your user workspace:
+
+```sql
+create table celia.westgroup as
+    select * from library.patrongroup where __origin = 'west';
+```
+
+Share with other users:
+
+```sql
+grant usage on schema celia to rosalind;
+grant select on celia.westgroup to rosalind;
+```
+
+### Parameterized Reports
+
+Package transformations as functions for reusable reports:
+
+```sql
+create function lisa.count_loans(
+    start_date date default '2000-01-01',
+    end_date date default '2050-01-01'
+)
+returns table(
+    item_id uuid,
+    loan_count integer
+)
+as $$
+    select item_id,
+           count(*) as loan_count
+        from folio_circulation.loan__t
+        where start_date <= loan_date and loan_date < end_date
+        group by item_id
+$$
+language sql
+stable
+parallel safe;
+```
+
+Usage:
+
+```sql
+select * from lisa.count_loans(
+    start_date => '2023-01-01', 
+    end_date => '2024-01-01'
+);
+```
+
+## Best Practices
+
+<Card title="Transform Frequently-Queried JSON" icon="repeat">
+Create data mappings for JSON fields that are regularly used in queries and reports.
+</Card>
+
+<Card title="Use Descriptive Identifiers" icon="tag">
+Choose meaningful target identifiers like `'metadata'` instead of generic ones like `'m'`.
+</Card>
+
+<Card title="Map Complete Hierarchies" icon="sitemap">
+When transforming nested JSON, map all parent levels from root down to the target.
+</Card>
+
+<Card title="Encapsulate Logic in Functions" icon="function">
+Use database functions instead of views to package transformation logic and complex queries.
+</Card>
+
+<Card title="Monitor Transformation Updates" icon="clock">
+Regularly check `metadb.table_update` to ensure transformed tables are updating as expected.
+</Card>
+
+<Card title="Test Before Production" icon="flask">
+Test external SQL and complex transformations in a user workspace before deploying to production schemas.
+</Card>

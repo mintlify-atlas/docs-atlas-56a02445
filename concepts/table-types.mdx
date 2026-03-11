@@ -1,0 +1,240 @@
+---
+title: Table Types
+description: Understand the different types of tables in Metadb - main, current, and transformed tables
+---
+
+Metadb generates several types of tables to support both current state queries and historical analysis. Understanding these table types is essential for effective querying and data analysis.
+
+## Metadata Columns
+
+All Metadb-generated tables include standard metadata columns with names beginning with double underscores:
+
+| Column | Description |
+|--------|-------------|
+| `__id` | Surrogate key that uniquely identifies a row (defined by Metadb) |
+| `__start` | Timestamp when the row was generated |
+| `__end` | Timestamp when the row became no longer current, or `9999-12-31 00:00:00+00` if still current |
+| `__current` | Boolean indicating whether the row is current |
+| `__origin` | Optional identifier for grouping related data from one or more data sources |
+
+<Note>
+The `__id` column is distinct from any `id` column that may come from your data source. The `__id` is always unique and managed by Metadb, while source columns may change with schema changes.
+</Note>
+
+## Main Tables
+
+**Main tables** have names ending with two underscores (e.g., `patrongroup__`) and contain both the current state and complete history of all previous states.
+
+### Example: Library Patron Groups
+
+```sql
+select __start, __end, __current, id, groupname, description 
+    from library.patrongroup__;
+```
+
+| `__start` | `__end` | `__current` | `id` | `groupname` | `description` |
+|-----------|---------|-------------|------|-------------|---------------|
+| 2022-04-17 21:42:25-00 | 2022-04-18 19:27:18-00 | false | 15 | undergrad | Student |
+| 2022-04-18 19:27:18-00 | 9999-12-31 00:00:00+00 | true | 15 | undergrad | Undergraduate Student |
+| 2022-04-17 21:42:25-00 | 9999-12-31 00:00:00+00 | true | 10 | graduate | Graduate Student |
+
+In this example, the "undergrad" group with `id = 15` has two rows because it was modified, changing the description from "Student" to "Undergraduate Student".
+
+<Info>
+Main tables are perfect for historical analysis, tracking changes over time, and answering questions like "What did this record look like on a specific date?"
+</Info>
+
+## Current Tables
+
+For queries that only need current records, **current tables** provide a convenient filtered view. Current tables have the same name as their main table but without the trailing underscores.
+
+### Querying Current Data
+
+These two queries are equivalent:
+
+```sql
+-- Using main table with filter
+select id, groupname, description 
+    from library.patrongroup__ 
+    where __current;
+
+-- Using current table (simpler)
+select id, groupname, description 
+    from library.patrongroup;
+```
+
+<Note>
+In some database client applications, current tables may not appear separately in the table list because they have a parent-child relationship with main tables.
+</Note>
+
+### Current Table Benefits
+
+- **Simpler queries**: No need to filter on `__current`
+- **Better performance**: Optimized for current state queries
+- **Familiar naming**: Matches the original table names in the data source
+
+Current tables are sometimes called **base tables** because they match the original table names from the data source.
+
+## Transformed Tables
+
+Metadb can apply transformations to create additional tables with processed data. The most common transformation is extracting JSON fields into columns.
+
+### JSON Transformation
+
+Suppose your data contains JSON in a `jsondata` column:
+
+```sql
+select __id, __start, id, jsondata 
+    from library.patrongroup;
+```
+
+| `__id` | `__start` | `id` | `jsondata` |
+|--------|-----------|------|------------|
+| 8 | 2022-04-18 19:27:18-00 | 15 | `{"groupname": "undergrad", "description": "Undergraduate Student"}` |
+
+Without transformation, you'd need to extract fields manually:
+
+```sql
+select __id,
+       __start,
+       id,
+       jsonb_extract_path_text(jsondata, 'groupname') as groupname,
+       jsonb_extract_path_text(jsondata, 'description') as description
+    from library.patrongroup;
+```
+
+### Creating Transformations
+
+Define a transformation to automatically extract JSON fields:
+
+```sql
+create data mapping for json
+    from table library.patrongroup__ column jsondata path '$'
+    to 't';
+```
+
+This creates transformed tables:
+- **Main transformed table**: `patrongroup__t__`
+- **Current transformed table**: `patrongroup__t`
+
+Now you can query with simpler SQL:
+
+```sql
+select __id, __start, id, groupname, description 
+    from library.patrongroup__t;
+```
+
+<Info>
+JSON fields are inferred dynamically from the data. A new column is added automatically when a record contains a new JSON field.
+</Info>
+
+### Nested JSON Transformations
+
+For nested JSON objects and arrays, create multiple mappings:
+
+```sql
+-- Transform the root object
+create data mapping for json
+    from table library.inventory__ column jsondata path '$'
+    to 't';
+
+-- Transform nested metadata object
+create data mapping for json
+    from table library.inventory__ column jsondata path '$.metadata'
+    to 'metadata';
+
+-- Transform tags object
+create data mapping for json
+    from table library.inventory__ column jsondata path '$.tags'
+    to 'tags';
+
+-- Transform tagList array within tags
+create data mapping for json
+    from table library.inventory__ column jsondata path '$.tags.tagList'
+    to 'taglist';
+```
+
+<Note>
+An object or array will only be transformed if all its parent objects are also transformed. For example, transforming `$.tags.tagList` requires transforming both `$.tags` and `$`.
+</Note>
+
+## Table Type Comparison
+
+<Tabs>
+  <Tab title="Summary Table">
+    | Table Name | Table Type | Description |
+    |------------|------------|-------------|
+    | `patrongroup__` | Main table | Current and historical records |
+    | `patrongroup` | Current table (base table) | Current records only |
+    | `patrongroup__t__` | Main transformed table | Transformed versions of records in `patrongroup__` |
+    | `patrongroup__t` | Current transformed table | Transformed versions of records in `patrongroup` |
+    
+    Where `t` is an identifier configured during transformation setup. Multiple transformed tables can exist with different identifiers.
+  </Tab>
+  
+  <Tab title="Use Cases">
+    **Main Tables** (`table__`)
+    - Historical analysis and trend tracking
+    - Point-in-time queries
+    - Audit and compliance reporting
+    - Understanding data evolution
+    
+    **Current Tables** (`table`)
+    - Real-time dashboards
+    - Current state queries
+    - Operational reporting
+    - Simple analytics
+    
+    **Transformed Tables** (`table__t__`, `table__t`)
+    - Querying JSON data without complex extraction
+    - Simplified column-based analytics
+    - Better performance for JSON queries
+    - Standard SQL operations on nested data
+  </Tab>
+</Tabs>
+
+## Partition Tables
+
+Some partition tables have names beginning with `zzz___`. These are internal tables used by Metadb for performance optimization.
+
+<Note>
+It is recommended not to query partition tables directly. Access to these tables is generally disabled.
+</Note>
+
+## Modifying Tables
+
+You can modify table definitions using the `alter table` command:
+
+### Adding Columns
+
+```sql
+alter table library.patrongroup__ add column description text;
+```
+
+### Changing Column Types
+
+```sql
+alter table library.patron__ alter column patrongroup_id type uuid;
+```
+
+<Info>
+Currently supported types for manual alterations are `text` and `uuid`. Metadb also performs automatic type conversions in many cases.
+</Info>
+
+## Best Practices
+
+<Card title="Choose the Right Table Type" icon="table">
+Use current tables for most queries. Only query main tables when you need historical data.
+</Card>
+
+<Card title="Transform Complex JSON" icon="code">
+Create transformations for frequently queried JSON fields to improve query simplicity and performance.
+</Card>
+
+<Card title="Avoid Querying Partition Tables" icon="warning">
+Stick to main, current, and transformed tables. Partition tables are internal implementation details.
+</Card>
+
+<Card title="Monitor Transformed Columns" icon="eye">
+Remember that JSON transformations add columns dynamically as new fields appear in the data.
+</Card>

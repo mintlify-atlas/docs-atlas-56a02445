@@ -1,0 +1,121 @@
+---
+title: "System Information Functions"
+description: "Query Metadb version and registered users"
+---
+
+## mdbversion()
+
+Returns the current Metadb version string.
+
+### Signature
+
+<ResponseField name="Return Type" type="text">
+  The version string in semantic versioning format (e.g., "1.2.0")
+</ResponseField>
+
+### Usage
+
+```sql
+select mdbversion();
+```
+
+### Example Output
+
+```
+ mdbversion 
+------------
+ 1.2.0
+(1 row)
+```
+
+### Use Cases
+
+<AccordionGroup>
+  <Accordion title="Version Verification">
+    Verify which version of Metadb is running before executing version-specific commands:
+    
+    ```sql
+    select mdbversion();
+    ```
+  </Accordion>
+  
+  <Accordion title="Monitoring Scripts">
+    Include version information in monitoring dashboards or automated reports:
+    
+    ```sql
+    select 
+      mdbversion() as version,
+      current_timestamp as checked_at;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## mdbusers()
+
+Returns a list of all users registered with the Metadb instance.
+
+### Signature
+
+<ResponseField name="Return Type" type="table">
+  Returns a table with the following columns:
+  
+  <ParamField path="username" type="text">
+    The username of each registered user
+  </ParamField>
+</ResponseField>
+
+### Usage
+
+```sql
+select * from mdbusers();
+```
+
+### Example Output
+
+```
+  username  
+------------
+ admin
+ analyst
+ readonly_user
+(3 rows)
+```
+
+### Use Cases
+
+<AccordionGroup>
+  <Accordion title="User Management">
+    List all registered users to verify access:
+    
+    ```sql
+    select * from mdbusers()
+    order by username;
+    ```
+  </Accordion>
+  
+  <Accordion title="Access Auditing">
+    Check which users are registered before granting or revoking privileges:
+    
+    ```sql
+    -- Verify user exists before granting access
+    select username from mdbusers() where username = 'newuser';
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  The `mdbusers()` function only returns users that have been registered with the Metadb instance via `create user` or `register user` commands. Database users that exist in PostgreSQL but are not registered will not appear.
+</Note>
+
+## Related Commands
+
+<CardGroup cols={2}>
+  <Card title="User Management" icon="users" href="/sql/user-management">
+    Create and register database users
+  </Card>
+  <Card title="Monitoring Functions" icon="chart-line" href="/functions/monitoring">
+    Monitor logs and running processes
+  </Card>
+</CardGroup>

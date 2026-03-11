@@ -1,0 +1,189 @@
+---
+title: 'Querying Data'
+description: 'Learn how to query main tables, current tables, and transformed tables in Metadb'
+icon: 'magnifying-glass'
+---
+
+## Understanding Table Types
+
+Metadb generates several types of tables to support both current state and historical analytics. Understanding these table types is essential for effective querying.
+
+### Main Tables
+
+Main tables have two underscores at the end of their name (e.g., `patrongroup__`) and contain both the current state and the complete history of all previous states from the data source.
+
+All Metadb tables include these metadata columns:
+
+| Column | Description |
+|--------|-------------|
+| `__id` | Surrogate key that uniquely identifies a row |
+| `__start` | Date and time when the row was generated |
+| `__end` | Date and time when the row became no longer current, or `9999-12-31 00:00:00+00` if still current |
+| `__current` | Boolean indicating whether the row is current |
+| `__origin` | Optional identifier for grouping related data from one or more data sources |
+
+<Note>
+The `__id` column is defined by Metadb and is present in all generated tables. It differs from any `id` column that may exist in your source data.
+</Note>
+
+#### Example: Querying Main Tables
+
+```sql
+SELECT __start, __end, __current, id, groupname, description 
+FROM library.patrongroup__;
+```
+
+This query might return:
+
+| __start | __end | __current | id | groupname | description |
+|---------|-------|-----------|----|-----------|--------------|
+| 2022-04-17 21:42:25-00 | 2022-04-18 19:27:18-00 | false | 15 | undergrad | Student |
+| 2022-04-18 19:27:18-00 | 9999-12-31 00:00:00+00 | true | 15 | undergrad | Undergraduate Student |
+| 2022-04-17 21:42:25-00 | 9999-12-31 00:00:00+00 | true | 10 | graduate | Graduate Student |
+
+In this example, the "undergrad" group (id=15) has two rows because the description was modified on 2022-04-18.
+
+### Current Tables
+
+Current tables contain only the most recent version of each row. They share the same name as their main table but without the trailing underscores.
+
+<Steps>
+  <Step title="Filter main table by __current">
+    You can query current records from a main table:
+    
+    ```sql
+    SELECT id, groupname, description 
+    FROM library.patrongroup__ 
+    WHERE __current;
+    ```
+  </Step>
+  
+  <Step title="Use the current table directly">
+    For convenience, use the current table instead:
+    
+    ```sql
+    SELECT id, groupname, description 
+    FROM library.patrongroup;
+    ```
+    
+    Both queries return identical results.
+  </Step>
+</Steps>
+
+<Tip>
+Current table names are sometimes called "base tables" because they match the original table names in the data source.
+</Tip>
+
+#### Example: Current Table with Metadata
+
+```sql
+SELECT __id, __start, __origin, id, groupname, description 
+FROM library.patrongroup;
+```
+
+| __id | __start | __origin | id | groupname | description |
+|------|---------|----------|----|-----------|--------------|
+| 8 | 2022-04-18 19:27:18-00 | west | 15 | undergrad | Undergraduate Student |
+| 4 | 2022-04-17 17:42:25-00 | east | 10 | graduate | Graduate Student |
+| 5 | 2022-04-17 17:52:53-00 | east | 9 | faculty | Faculty Member |
+
+### Transformed Tables
+
+Metadb can apply transformations to data, particularly for extracting JSON fields into columns. Transformed tables simplify queries by flattening nested data structures.
+
+#### JSON Transformations
+
+Suppose your data includes JSON fields:
+
+```sql
+SELECT __id, __start, id, jsondata 
+FROM library.patrongroup;
+```
+
+| __id | __start | id | jsondata |
+|------|---------|----|-----------|
+| 8 | 2022-04-18 19:27:18-00 | 15 | `{"groupname": "undergrad", "description": "Undergraduate Student"}` |
+
+<CodeGroup>
+
+```sql Manual JSON Extraction
+SELECT __id,
+       __start,
+       id,
+       jsonb_extract_path_text(jsondata, 'groupname') AS groupname,
+       jsonb_extract_path_text(jsondata, 'description') AS description
+FROM library.patrongroup;
+```
+
+```sql Using Transformed Table
+SELECT __id, __start, id, groupname, description 
+FROM library.patrongroup__t;
+```
+
+</CodeGroup>
+
+The transformed table (`patrongroup__t`) provides cleaner, more maintainable queries.
+
+<Note>
+JSON fields are inferred from the data itself. New columns are added dynamically when records containing new JSON fields are streamed.
+</Note>
+
+## Table Type Summary
+
+| Table Name | Table Type | Description |
+|------------|------------|-------------|
+| `patrongroup__` | Main table | Current and historical records |
+| `patrongroup` | Current table (base table) | Current records only |
+| `patrongroup__{X}__` | Main transformed table | Transformed versions of records in main table |
+| `patrongroup__{X}` | Current transformed table | Transformed versions of current records |
+
+where `{X}` is an identifier configured by your system administrator (e.g., `t`).
+
+<Warning>
+Tables beginning with `zzz___` are partition tables used internally. Do not query these tables directly.
+</Warning>
+
+## Querying System Information
+
+### Check Metadb Version
+
+```sql
+SELECT mdbversion();
+```
+
+### View Data Update Times
+
+```sql
+SELECT * 
+FROM metadb.table_update 
+ORDER BY schema_name, table_name;
+```
+
+### Review System Logs
+
+<CodeGroup>
+
+```sql Recent Logs (24 hours)
+SELECT * FROM mdblog();
+```
+
+```sql Logs for Specific Period
+SELECT *
+FROM metadb.log
+WHERE '2023-01-01' <= log_time AND log_time < '2023-02-01'
+ORDER BY log_time;
+```
+
+</CodeGroup>
+
+### Monitor Long-Running Queries
+
+From another session, check the status of query processes:
+
+```sql
+SELECT * FROM ps();
+```
+
+<Tip>
+Use `ps()` to monitor the progress of long-running analytical queries without interrupting them.
+</Tip>

@@ -1,0 +1,125 @@
+---
+title: Backups and Upgrades
+description: Maintaining and upgrading your Metadb installation
+---
+
+## Backups
+
+<Warning>
+**Critical**: It is essential to make regular backups and to test the backups.
+</Warning>
+
+### What to Back Up
+
+<Steps>
+  <Step title="Database backups">
+    Most persistent data are stored in the PostgreSQL database. The database should be backed up often using standard PostgreSQL backup tools:
+    
+    ```bash
+    pg_dump -h hostname -p port -U user metadb > metadb_backup.sql
+    ```
+    
+    Or for compressed backups:
+    
+    ```bash
+    pg_dump -h hostname -p port -U user -Fc metadb > metadb_backup.dump
+    ```
+  </Step>
+
+  <Step title="Configuration file">
+    The `metadb.conf` file in the data directory should be backed up:
+    
+    ```bash
+    cp data/metadb.conf metadb.conf.backup
+    ```
+  </Step>
+
+  <Step title="Data directory (optional)">
+    The data directory contains the configuration file and is used for temporary storage. While the temporary files don't need backing up, it's good practice to back up the entire directory structure.
+  </Step>
+</Steps>
+
+### Backup Best Practices
+
+<Note>
+- Schedule automated database backups at regular intervals
+- Store backups in a separate location from the primary server
+- Test backup restoration procedures periodically
+- Maintain multiple backup versions
+</Note>
+
+## Upgrading from a Previous Version
+
+<Steps>
+  <Step title="Stop the server">
+    If the server is running, stop it first:
+    
+    ```bash
+    metadb stop -D data
+    ```
+  </Step>
+
+  <Step title="Run the upgrade process">
+    Run the upgrade process before starting the new version:
+    
+    ```bash
+    metadb upgrade -D data
+    ```
+    
+    <Note>
+    The upgrade process may, in some instances, take a significant amount of time to run. The database generally remains available to users during this period.
+    </Note>
+  </Step>
+
+  <Step title="Check the output">
+    If no changes are needed, the process outputs:
+    
+    ```
+    metadb: "data" is up to date
+    ```
+    
+    If changes were required, the process will show progress and completion messages.
+  </Step>
+
+  <Step title="Start the server">
+    After the upgrade completes successfully, start the server:
+    
+    ```bash
+    nohup metadb start -D data -l metadb.log &
+    ```
+  </Step>
+</Steps>
+
+### Upgrade Notes
+
+<Accordion title="Can I upgrade from any version?">
+Yes, you can upgrade from any previous version of Metadb. The `upgrade` command handles all necessary database migrations automatically.
+</Accordion>
+
+<Accordion title="What happens during an upgrade?">
+The upgrade process:
+- Checks the current database schema version
+- Applies any necessary schema migrations
+- Updates internal metadata structures
+- Verifies data integrity
+
+The database remains available for read operations during most upgrade operations.
+</Accordion>
+
+<Accordion title="What if the upgrade fails?">
+If the upgrade process encounters an error:
+1. Do not start the server
+2. Check the error messages in the output
+3. Restore from your backup if necessary
+4. Contact Metadb support with the error details
+</Accordion>
+
+## Version Management
+
+To check the current Metadb version:
+
+```bash
+metadb version
+```
+
+This displays the installed version number, which is helpful when planning upgrades or reporting issues.

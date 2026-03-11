@@ -1,0 +1,454 @@
+---
+title: 'Installation'
+description: 'Complete guide to installing and configuring Metadb'
+---
+
+This guide covers system requirements, building from source, and initial configuration for Metadb.
+
+## System Requirements
+
+### Hardware Requirements
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="microchip">
+    x86-64 (AMD64)
+  </Card>
+  <Card title="Memory" icon="memory">
+    Minimum 1 GB RAM
+  </Card>
+</CardGroup>
+
+### Software Requirements
+
+<Steps>
+  <Step title="Operating System">
+    **Linux** is required for running Metadb.
+  </Step>
+
+  <Step title="Database System">
+    **PostgreSQL 15 or later** must be installed and running.
+    
+    <Note>
+      Metadb uses PostgreSQL as its backend database system.
+    </Note>
+  </Step>
+
+  <Step title="Build Dependencies">
+    To build Metadb from source, install these tools:
+
+    - **GCC C Compiler** - Version 9 or later
+    - **Ragel** - Version 6
+    - **Go** - Version 1.21 or later
+
+    On Ubuntu/Debian:
+    ```bash
+    sudo apt-get update
+    sudo apt-get install gcc ragel golang-go
+    ```
+
+    On RHEL/CentOS:
+    ```bash
+    sudo yum install gcc ragel golang
+    ```
+  </Step>
+</Steps>
+
+## PostgreSQL Configuration
+
+For optimal performance, configure PostgreSQL with these recommended settings in `postgresql.conf`:
+
+```ini
+autovacuum_analyze_scale_factor = 0.01
+autovacuum_max_workers = 1
+autovacuum_vacuum_cost_delay = 0
+autovacuum_vacuum_insert_scale_factor = 0.01
+autovacuum_vacuum_scale_factor = 0.01
+checkpoint_timeout = 3600
+cpu_tuple_cost = 0.03
+default_statistics_target = 1000
+effective_io_concurrency = 1
+idle_in_transaction_session_timeout = 60000
+idle_session_timeout = 86400000
+maintenance_work_mem = 1000000
+max_wal_size = 10240
+shared_buffers = 1250000
+statement_timeout = 3600000
+work_mem = 350000
+```
+
+<Warning>
+  These settings are optimized for Metadb workloads. Test them in your environment before deploying to production.
+</Warning>
+
+## Building from Source
+
+<Steps>
+  <Step title="Create metadb user">
+    It's recommended to create a dedicated system user for running Metadb:
+
+    ```bash
+    sudo useradd -m -s /bin/bash metadb
+    sudo su - metadb
+    ```
+  </Step>
+
+  <Step title="Set Go environment">
+    Configure the Go workspace path:
+
+    ```bash
+    export GOPATH=$HOME/go
+    echo 'export GOPATH=$HOME/go' >> ~/.bashrc
+    ```
+  </Step>
+
+  <Step title="Clone repository">
+    Download the Metadb source code:
+
+    ```bash
+    git clone https://github.com/metadb-project/metadb.git -b v1.4.0
+    cd metadb
+    ```
+
+    <Note>
+      Replace `v1.4.0` with the desired version tag. Check the [releases page](https://github.com/metadb-project/metadb/releases) for the latest version.
+    </Note>
+  </Step>
+
+  <Step title="Build the executable">
+    Run the build script to compile Metadb:
+
+    ```bash
+    ./build
+    ```
+
+    The build process creates a `bin/` directory containing the `metadb` executable.
+  </Step>
+
+  <Step title="Verify installation">
+    Test the executable:
+
+    ```bash
+    ./bin/metadb version
+    ```
+
+    You should see output like:
+    ```
+    metadb version 1.4.0
+    ```
+  </Step>
+</Steps>
+
+## Configuration
+
+### Initialize Data Directory
+
+Metadb uses a **data directory** for local storage and configuration:
+
+```bash
+./bin/metadb init -D data
+```
+
+This command creates:
+- The `data/` directory
+- A `metadb.conf` configuration file inside the data directory
+
+### Configure Database Connection
+
+The `metadb.conf` file contains database connection parameters:
+
+```ini
+[main]
+host = a.b.c
+port = 5432
+database = metadb
+superuser = postgres
+superuser_password = your_superuser_password
+systemuser = mdbadmin
+systemuser_password = your_systemuser_password
+sslmode = require
+```
+
+<Warning>
+  The database name must be `metadb` or begin with `metadb_`, otherwise Metadb will log a warning message.
+</Warning>
+
+### Database Preparation
+
+Before starting Metadb, create the required database and users in PostgreSQL:
+
+<CodeGroup>
+```sql PostgreSQL Setup
+-- Create the database
+CREATE DATABASE metadb;
+
+-- Create the system user
+CREATE USER mdbadmin WITH PASSWORD 'your_systemuser_password';
+
+-- Grant ownership
+ALTER DATABASE metadb OWNER TO mdbadmin;
+```
+
+```sql Security Configuration
+-- Ensure proper permissions
+GRANT CONNECT ON DATABASE metadb TO mdbadmin;
+GRANT CREATE ON DATABASE metadb TO mdbadmin;
+
+-- The superuser should already exist (typically 'postgres')
+-- Ensure it has necessary privileges
+```
+</CodeGroup>
+
+<Note>
+  Metadb requires both a superuser (for administrative operations) and a systemuser (for data operations).
+</Note>
+
+## Starting the Server
+
+### Basic Startup
+
+Start the Metadb server with default settings:
+
+```bash
+nohup ./bin/metadb start -D data -l metadb.log &
+```
+
+**Command breakdown:**
+- `-D data` - Specifies the data directory
+- `-l metadb.log` - Logs output to metadb.log
+- `nohup ... &` - Runs in background, continues after logout
+
+### Advanced Options
+
+<CodeGroup>
+```bash Custom Port
+# Run on a different port (default: 8550)
+nohup ./bin/metadb start -D data -l metadb.log --port 9000 &
+```
+
+```bash Memory Limit
+# Set a soft memory limit (in GiB)
+nohup ./bin/metadb start -D data -l metadb.log --memlimit 2 &
+```
+
+```bash Debug Mode
+# Enable verbose logging for troubleshooting
+nohup ./bin/metadb start -D data -l metadb.log --debug &
+```
+</CodeGroup>
+
+### Stopping the Server
+
+To gracefully shut down the server:
+
+```bash
+./bin/metadb stop -D data
+```
+
+<Warning>
+  Stopping or restarting the server may delay scheduled data updates or cause them to restart.
+</Warning>
+
+## Running as a System Service
+
+For production deployments, configure Metadb to run as a systemd service.
+
+<Steps>
+  <Step title="Create service file">
+    Create `/etc/systemd/system/metadb.service`:
+
+    ```ini
+    [Unit]
+    Description=Metadb
+    After=network.target remote-fs.target
+
+    [Service]
+    Type=simple
+    User=metadb
+    ExecStart=/bin/bash -ce "exec /home/metadb/bin/metadb start -D /home/metadb/data -l /home/metadb/metadb.log"
+    Restart=on-abort
+
+    [Install]
+    WantedBy=multi-user.target
+    ```
+  </Step>
+
+  <Step title="Enable and start service">
+    ```bash
+    sudo systemctl enable metadb
+    sudo systemctl start metadb
+    ```
+  </Step>
+
+  <Step title="Verify service status">
+    ```bash
+    sudo systemctl status metadb
+    ```
+  </Step>
+</Steps>
+
+### Service Management Commands
+
+```bash
+# Start service
+sudo systemctl start metadb
+
+# Stop service
+sudo systemctl stop metadb
+
+# Restart service
+sudo systemctl restart metadb
+
+# View logs
+sudo journalctl -u metadb -f
+```
+
+## Connecting to Metadb
+
+Use the PostgreSQL client `psql` to connect:
+
+```bash
+psql -X -h localhost -d metadb -p 8550
+```
+
+<Note>
+  Metadb implements part of the PostgreSQL wire protocol, allowing `psql` to be used as a client. However, it is not a full database system.
+</Note>
+
+### Test the Connection
+
+Once connected, verify the installation:
+
+```sql
+-- Check Metadb version
+SELECT mdbversion();
+
+-- View system log
+SELECT * FROM mdblog();
+
+-- List available commands
+-- (Type \? in psql for help)
+```
+
+## Upgrading Metadb
+
+To upgrade from a previous version:
+
+<Steps>
+  <Step title="Stop the server">
+    ```bash
+    ./bin/metadb stop -D data
+    ```
+  </Step>
+
+  <Step title="Build new version">
+    ```bash
+    cd metadb
+    git fetch
+    git checkout v1.5.0  # or desired version
+    ./build
+    ```
+  </Step>
+
+  <Step title="Run upgrade process">
+    ```bash
+    ./bin/metadb upgrade -D data
+    ```
+
+    If no changes are needed, you'll see:
+    ```
+    metadb: "data" is up to date
+    ```
+  </Step>
+
+  <Step title="Restart the server">
+    ```bash
+    nohup ./bin/metadb start -D data -l metadb.log &
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+  The upgrade process may take significant time for large databases. The database generally remains available to users during this period.
+</Warning>
+
+## Backup Strategy
+
+<Note>
+  It is **essential** to make regular backups and test them.
+</Note>
+
+### What to Back Up
+
+<CardGroup cols={2}>
+  <Card title="PostgreSQL Database" icon="database">
+    Most persistent data are stored here. Back up frequently using `pg_dump` or similar tools.
+  </Card>
+  <Card title="Configuration File" icon="file">
+    Back up `metadb.conf` from your data directory.
+  </Card>
+</CardGroup>
+
+### Database Backup Example
+
+```bash
+# Full database backup
+pg_dump -h localhost -p 5432 -U postgres metadb > metadb_backup.sql
+
+# Compressed backup
+pg_dump -h localhost -p 5432 -U postgres metadb | gzip > metadb_backup.sql.gz
+
+# Restore from backup
+psql -h localhost -p 5432 -U postgres metadb < metadb_backup.sql
+```
+
+## Troubleshooting
+
+### Check Server Logs
+
+```bash
+# View recent log entries
+tail -f metadb.log
+
+# Query log from within Metadb
+psql -h localhost -p 8550 -d metadb -c "SELECT * FROM mdblog();"
+```
+
+### Common Issues
+
+<AccordionGroup>
+  <Accordion title="Cannot connect to server">
+    - Verify the server is running: `ps aux | grep metadb`
+    - Check the port is correct (default: 8550)
+    - Review `metadb.log` for startup errors
+  </Accordion>
+
+  <Accordion title="Database connection failed">
+    - Verify PostgreSQL is running
+    - Check `metadb.conf` connection parameters
+    - Ensure database and users exist
+    - Test PostgreSQL connection directly with `psql`
+  </Accordion>
+
+  <Accordion title="Build failures">
+    - Verify all dependencies are installed (GCC, Ragel, Go)
+    - Check Go version: `go version` (must be 1.21+)
+    - Ensure GOPATH is set correctly
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Set up your first data source and run queries
+  </Card>
+  <Card title="Kafka Data Sources" icon="database" href="/admin/kafka-data-sources">
+    Configure Kafka and streaming data sources
+  </Card>
+  <Card title="User Management" icon="users" href="/admin/user-management">
+    Create users and manage permissions
+  </Card>
+  <Card title="Configuration" icon="server" href="/admin/configuration">
+    Advanced server management and tuning
+  </Card>
+</CardGroup>

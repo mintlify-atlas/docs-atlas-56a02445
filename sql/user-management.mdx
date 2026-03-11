@@ -1,0 +1,260 @@
+---
+title: "User Management"
+description: "Create, register, and manage database users with SQL commands"
+---
+
+Metadb provides SQL commands to create and manage database users, including automatic user schema creation and privilege management integration.
+
+## Create User
+
+Define a new database user with automatic schema creation.
+
+### Syntax
+
+```sql
+create user user_name with option 'value' [, ... ]
+```
+
+### Parameters
+
+<ParamField path="user_name" type="string" required>
+  The name of the new user.
+</ParamField>
+
+<ParamField path="password" type="string" required>
+  Sets the user's password.
+</ParamField>
+
+<ParamField path="comment" type="string">
+  Stores a comment about the user, e.g., the user's real name. The comment can be viewed in psql using the `\du+` command.
+</ParamField>
+
+### What CREATE USER Does
+
+`create user` performs three operations:
+
+1. Creates a new database user
+2. Registers the user with the Metadb instance (enables privilege grants)
+3. Creates a user schema as a workspace for the user
+
+<Note>
+The user schema has the same name as the user and serves as a personal workspace where the user can create tables, views, and other objects.
+</Note>
+
+### Example
+
+Create a user with password and comment:
+
+```sql
+create user wegg with password 'LZn2DCajcNHpGR3ZXWHD', comment 'Silas Wegg';
+```
+
+## Register User
+
+Register an existing user to receive database privileges.
+
+### Syntax
+
+```sql
+register user user_name
+```
+
+### Parameters
+
+<ParamField path="user_name" type="string" required>
+  The name of the user to register.
+</ParamField>
+
+### Description
+
+`register user` associates an existing user with the Metadb instance. This allows the user to be granted privileges via the `grant` command.
+
+<Note>
+Normally there is no need to issue `register user`, because `create user` executes it automatically. However, if an existing user was created in some other way (e.g., directly in PostgreSQL), `register user` can enable it for the Metadb instance.
+</Note>
+
+### Example
+
+Register an existing PostgreSQL user:
+
+```sql
+register user beatrice;
+```
+
+## Create Schema for User
+
+Create a user workspace schema for an existing registered user.
+
+### Syntax
+
+```sql
+create schema for user user_name
+```
+
+### Parameters
+
+<ParamField path="user_name" type="string" required>
+  The name of the user, which will also be the name of the new schema.
+</ParamField>
+
+### Description
+
+`create schema` creates a user schema that serves as a workspace. The user automatically receives appropriate privileges on this schema.
+
+<Note>
+Typically user schemas are created automatically by `create user`. However, if a user already exists and is registered but does not have a user schema, `create schema for user` can be used to create it.
+</Note>
+
+### Example
+
+Register an existing user and create their schema:
+
+```sql
+register user jane;
+
+create schema for user jane;
+```
+
+## Deregister User
+
+Remove a user's ability to have database privileges.
+
+### Syntax
+
+```sql
+deregister user user_name
+```
+
+### Parameters
+
+<ParamField path="user_name" type="string" required>
+  The name of the user to deregister.
+</ParamField>
+
+### Description
+
+`deregister user` removes the ability to have database privileges from a user. It performs two operations:
+
+1. Automatically executes `revoke access on all`
+2. Prevents subsequent `grant` commands for this user
+
+<Warning>
+This does **not** delete the user or their schema. Use `drop user` to completely remove a user.
+</Warning>
+
+### Example
+
+Deregister a user:
+
+```sql
+deregister user wegg;
+```
+
+## Drop User
+
+Completely remove a database user.
+
+### Syntax
+
+```sql
+drop user user_name
+```
+
+### Parameters
+
+<ParamField path="user_name" type="string" required>
+  The name of the user to be removed.
+</ParamField>
+
+### Description
+
+`drop user` removes a database user completely. Before doing so, it attempts to find and revoke most authorizations held by the user that would typically prevent removal.
+
+<Warning>
+**Multi-Instance Consideration**: If a user is registered in more than one Metadb instance, `drop user` will not be able to remove all authorizations. In that case, use `deregister user` in each instance first, then issue `drop user`.
+</Warning>
+
+### Example
+
+Remove a user:
+
+```sql
+drop user wegg;
+```
+
+## User Management Workflow
+
+<Tabs>
+  <Tab title="New User (Recommended)">
+    For a brand new user, use the all-in-one command:
+    
+    ```sql
+    create user alice with password 'secure_password', comment 'Alice Smith';
+    ```
+    
+    This creates the user, registers them, and creates their workspace schema.
+  </Tab>
+  
+  <Tab title="Existing User">
+    If the user already exists in PostgreSQL:
+    
+    ```sql
+    register user bob;
+    create schema for user bob;
+    ```
+    
+    This registers them with Metadb and creates their workspace.
+  </Tab>
+  
+  <Tab title="Temporary Access Removal">
+    To temporarily remove privileges without deleting the user:
+    
+    ```sql
+    deregister user charlie;
+    ```
+    
+    Later, you can re-register:
+    
+    ```sql
+    register user charlie;
+    ```
+  </Tab>
+  
+  <Tab title="Complete User Removal">
+    To permanently remove a user and all their data:
+    
+    ```sql
+    drop user diana;
+    ```
+    
+    This revokes all privileges and removes the user.
+  </Tab>
+</Tabs>
+
+## View Users
+
+List all registered users using the system function:
+
+```sql
+select * from mdbusers();
+```
+
+Or view all database users (including non-registered) using PostgreSQL:
+
+```sql
+\du
+```
+
+## See Also
+
+<CardGroup cols={2}>
+
+<Card title="Access Control" icon="shield" href="/sql/access-control">
+  Grant and revoke access to data
+</Card>
+
+<Card title="System Functions" icon="function" href="/functions/system-info">
+  View users and system information
+</Card>
+
+</CardGroup>

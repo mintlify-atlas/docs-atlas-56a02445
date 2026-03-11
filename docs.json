@@ -1,122 +1,122 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Metadb",
+  "theme": "sequoia",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#5697e2",
+    "light": "#91bced",
+    "dark": "#5697e2"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/61a6eef9-ce3d-4658-bca7-01af108094eb.png",
+  "logo": {
+    "light": "https://media.brand.dev/61a6eef9-ce3d-4658-bca7-01af108094eb.png",
+    "dark": "https://media.brand.dev/61a6eef9-ce3d-4658-bca7-01af108094eb.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/metadb-project/metadb"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/metadb-project/metadb"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "installation"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/data-sources",
+              "concepts/table-types",
+              "concepts/historical-data",
+              "concepts/transformations"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "User Guide",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "guides/querying-data",
+              "guides/user-workspaces",
+              "guides/creating-reports",
+              "guides/data-types"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Administration",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "admin/system-requirements",
+              "admin/installation-setup",
+              "admin/configuration",
+              "admin/kafka-data-sources",
+              "admin/user-management",
+              "admin/resynchronization",
+              "admin/backups-upgrades"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "CLI Commands",
             "pages": [
-              "api-reference/introduction"
+              "cli/overview",
+              "cli/init",
+              "cli/start-stop",
+              "cli/sync-endsync",
+              "cli/upgrade"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "SQL Extensions",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "sql/data-sources",
+              "sql/data-mappings",
+              "sql/data-origins",
+              "sql/user-management",
+              "sql/access-control",
+              "sql/system-commands"
+            ]
+          },
+          {
+            "group": "System Functions",
+            "pages": [
+              "functions/overview",
+              "functions/system-info",
+              "functions/monitoring"
+            ]
+          },
+          {
+            "group": "System Tables",
+            "pages": [
+              "tables/base-table",
+              "tables/log",
+              "tables/table-update"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "config/parameters",
+              "config/external-sql"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

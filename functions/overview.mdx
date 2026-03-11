@@ -1,0 +1,90 @@
+---
+title: "System Functions Overview"
+description: "Query system information and access logs in Metadb using built-in functions"
+---
+
+## Overview
+
+Metadb provides built-in system functions that return information about the database system, logs, and current processes. These functions are available in the `public` schema and can be called from any connection.
+
+<CardGroup cols={2}>
+  <Card title="System Information" icon="circle-info" href="/functions/system-info">
+    Get version information and user lists
+  </Card>
+  <Card title="Monitoring" icon="chart-line" href="/functions/monitoring">
+    Monitor logs and running processes
+  </Card>
+</CardGroup>
+
+## Function Categories
+
+### System Information
+
+Functions that return metadata about the Metadb installation:
+
+- **mdbversion()** - Returns the current Metadb version
+- **mdbusers()** - Lists all registered users
+
+### Monitoring Functions
+
+Functions for monitoring system health and activity:
+
+- **mdblog(interval)** - Retrieves recent log messages
+- **ps()** - Shows currently running queries and their status
+
+## Usage Patterns
+
+All system functions can be queried using standard SQL `SELECT` statements:
+
+```sql
+-- Simple scalar function
+select mdbversion();
+
+-- Table-valued function
+select * from mdbusers();
+
+-- With filtering
+select * from ps() where state = 'active';
+```
+
+## Return Types
+
+Metadb functions return either:
+
+<AccordionGroup>
+  <Accordion title="Scalar Values">
+    Functions like `mdbversion()` return a single value (text, number, etc.).
+    
+    ```sql
+    select mdbversion();
+    -- Returns: '1.2.0'
+    ```
+  </Accordion>
+  
+  <Accordion title="Table Results">
+    Functions like `mdblog()` and `ps()` return tables with multiple rows and columns.
+    
+    ```sql
+    select * from mdblog('1 hour');
+    -- Returns table with log_time, error_severity, message columns
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  System functions are read-only and do not modify database state.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="System Info Functions" icon="info" href="/functions/system-info">
+    Learn about version and user functions
+  </Card>
+  <Card title="Monitoring Functions" icon="monitor" href="/functions/monitoring">
+    Learn about log and process monitoring
+  </Card>
+  <Card title="System Tables" icon="table" href="/tables/base-table">
+    Explore system metadata tables
+  </Card>
+</CardGroup>

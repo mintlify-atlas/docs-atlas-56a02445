@@ -1,0 +1,283 @@
+---
+title: "Access Control"
+description: "Grant and revoke access privileges to Metadb-managed data"
+---
+
+Metadb provides specialized `grant` and `revoke` commands that maintain privileges even when tables or functions are dropped and recreated. This is essential for streaming data platforms where schema changes are common.
+
+## How Metadb Access Control Works
+
+Metadb's access control differs from standard SQL grants:
+
+<CardGroup cols={2}>
+
+<Card title="Persistent Privileges" icon="lock">
+  Privileges remain valid even if objects are dropped and recreated
+</Card>
+
+<Card title="Metadb-Managed Objects" icon="database">
+  Works with tables and functions managed by Metadb
+</Card>
+
+<Card title="User Registration Required" icon="user-check">
+  Only registered users can receive Metadb access grants
+</Card>
+
+<Card title="Granular or Broad" icon="sliders">
+  Grant access to specific objects or all Metadb-managed data
+</Card>
+
+</CardGroup>
+
+## Metadb-Managed Objects
+
+These commands work with:
+
+- **System tables**: `metadb.table_update`, `metadb.log`, `metadb.base_table`
+- **System functions**: `mdblog()`, `mdbversion()`, `mdbusers()`, `ps()`
+- **Main and current tables**: Tables streamed from data sources
+- **Transformed tables**: Tables created from JSON or other transformations
+- **External SQL tables**: Tables created by automated execution of external SQL
+
+## Grant Access
+
+Enable access to Metadb-managed tables and functions.
+
+### Syntax
+
+```sql
+grant access
+    on { table table_name | function function_name | all }
+    to user_name
+```
+
+### Parameters
+
+<ParamField path="table_name" type="string">
+  An existing Metadb-managed table (schema-qualified name).
+</ParamField>
+
+<ParamField path="function_name" type="string">
+  An existing Metadb-managed function.
+</ParamField>
+
+<ParamField path="all" type="keyword">
+  Grants access to all current and future Metadb-managed objects.
+</ParamField>
+
+<ParamField path="user_name" type="string" required>
+  An existing registered user to be granted access.
+</ParamField>
+
+### Examples
+
+#### Grant Access to a Single Table
+
+```sql
+grant access on table library.patrongroup to anna;
+```
+
+#### Grant Access to a Function
+
+```sql
+grant access on function public.mdblog to anna;
+```
+
+#### Grant Access to Everything
+
+```sql
+grant access on all to bob;
+```
+
+<Warning>
+**Security Consideration**: `grant access on all` allows a user to access **all** Metadb-managed tables and functions, including future ones. Use this carefully and only for trusted users.
+</Warning>
+
+#### Grant Limited Access Only
+
+To grant a user access to only specific tables and nothing else:
+
+```sql
+-- First, ensure no broad access
+revoke access on all from bob;
+
+-- Then grant specific access
+grant access on table library.patrongroup to bob;
+grant access on table library.checkouts to bob;
+```
+
+## Revoke Access
+
+Remove access privileges from a user.
+
+### Syntax
+
+```sql
+revoke access
+    on { table table_name | function function_name | all }
+    from user_name
+```
+
+### Parameters
+
+<ParamField path="table_name" type="string">
+  An existing Metadb-managed table.
+</ParamField>
+
+<ParamField path="function_name" type="string">
+  An existing Metadb-managed function.
+</ParamField>
+
+<ParamField path="all" type="keyword">
+  Revokes access to all Metadb-managed objects.
+</ParamField>
+
+<ParamField path="user_name" type="string" required>
+  An existing user that will have access removed.
+</ParamField>
+
+### Examples
+
+#### Revoke Access to a Single Table
+
+```sql
+revoke access on table library.patrongroup from bob;
+```
+
+#### Revoke All Access
+
+```sql
+revoke access on all from bob;
+```
+
+#### Revoke Function Access
+
+```sql
+revoke access on function public.ps from charlie;
+```
+
+## Access Control Patterns
+
+<Tabs>
+  <Tab title="Read-Only User">
+    Create a user with access to specific tables:
+    
+    ```sql
+    -- Create and register the user
+    create user analyst with password 'secure_pass', comment 'Data Analyst';
+    
+    -- Grant access to specific tables
+    grant access on table library.checkouts to analyst;
+    grant access on table library.items to analyst;
+    grant access on table library.patrons to analyst;
+    
+    -- Grant access to monitoring functions
+    grant access on function public.mdblog to analyst;
+    ```
+  </Tab>
+  
+  <Tab title="Administrator">
+    Create a user with full access:
+    
+    ```sql
+    -- Create the admin user
+    create user admin_user with password 'admin_secure_pass', comment 'System Admin';
+    
+    -- Grant full access
+    grant access on all to admin_user;
+    ```
+  </Tab>
+  
+  <Tab title="Department Access">
+    Grant access to all tables in a specific schema:
+    
+    ```sql
+    -- For a sensor department user
+    create user sensor_user with password 'secure_pass', comment 'Sensor Dept';
+    
+    -- Grant access to all sensor tables
+    grant access on table sensor.temperature to sensor_user;
+    grant access on table sensor.humidity to sensor_user;
+    grant access on table sensor.pressure to sensor_user;
+    ```
+  </Tab>
+  
+  <Tab title="Temporary Access">
+    Grant temporary access that you plan to revoke:
+    
+    ```sql
+    -- Grant temporary access
+    grant access on table library.sensitive_data to contractor;
+    
+    -- Later, revoke when no longer needed
+    revoke access on table library.sensitive_data from contractor;
+    ```
+  </Tab>
+</Tabs>
+
+## Best Practices
+
+<Accordion title="Principle of Least Privilege">
+  Grant users only the minimum access they need. Start with specific table grants rather than `grant access on all`.
+</Accordion>
+
+<Accordion title="Document Access Grants">
+  Keep a record of why each user has been granted specific access. Use the `comment` option when creating users to document their role.
+</Accordion>
+
+<Accordion title="Regular Access Reviews">
+  Periodically review user access and revoke unnecessary privileges. Users' roles change over time.
+</Accordion>
+
+<Accordion title="Use Groups for Common Patterns">
+  If you have multiple users needing the same access, consider creating a role pattern you can replicate:
+  
+  ```sql
+  -- Example: Create multiple analysts with the same access
+  create user analyst1 with password 'pass1', comment 'Analyst One';
+  grant access on table library.checkouts to analyst1;
+  grant access on table library.items to analyst1;
+  
+  create user analyst2 with password 'pass2', comment 'Analyst Two';
+  grant access on table library.checkouts to analyst2;
+  grant access on table library.items to analyst2;
+  ```
+</Accordion>
+
+## Checking User Access
+
+To see what access a user has, you can query their privileges using PostgreSQL system catalogs:
+
+```sql
+-- View table privileges
+select 
+    schemaname, 
+    tablename, 
+    privilege_type
+from information_schema.table_privileges
+where grantee = 'username';
+```
+
+## Relationship with User Management
+
+<Note>
+**Registration Required**: Users must be registered with Metadb before they can receive access grants. Use `create user` or `register user` first.
+</Note>
+
+<Note>
+**Automatic Deregistration**: When you use `deregister user`, it automatically executes `revoke access on all` and prevents future grants.
+</Note>
+
+## See Also
+
+<CardGroup cols={2}>
+
+<Card title="User Management" icon="users" href="/sql/user-management">
+  Create and manage database users
+</Card>
+
+<Card title="Data Sources" icon="database" href="/sql/data-sources">
+  Configure data sources and tables
+</Card>
+
+</CardGroup>

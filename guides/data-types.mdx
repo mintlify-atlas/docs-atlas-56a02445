@@ -1,0 +1,351 @@
+---
+title: 'Working with Data Types'
+description: 'Best practices for using common data types in Metadb'
+icon: 'database'
+---
+
+## Overview
+
+This guide provides recommendations for working with common data types in Metadb. Following these practices ensures consistency, accuracy, and compatibility across your analytics environment.
+
+## Text and Character Data
+
+### Use TEXT for Strings
+
+The `TEXT` data type is recommended for strings of characters without length constraints.
+
+```sql
+CREATE TABLE maria.books (
+    title TEXT,
+    author TEXT,
+    description TEXT
+);
+```
+
+<Tip>
+PostgreSQL's `TEXT` type has no performance penalty compared to `VARCHAR` and provides maximum flexibility.
+</Tip>
+
+### VARCHAR for Legacy Compatibility
+
+Use `VARCHAR(n)` only when working with older database clients that require explicit length specifications:
+
+```sql
+CREATE TABLE legacy_app.users (
+    username VARCHAR(50),
+    email VARCHAR(255)
+);
+```
+
+### Comparison
+
+| Type | Use Case | Length Limit |
+|------|----------|-------------|
+| `TEXT` | Recommended for all new development | Unlimited (up to 1GB) |
+| `VARCHAR(n)` | Legacy applications requiring fixed length | Specified by `n` |
+| `VARCHAR` | Equivalent to `TEXT` | Unlimited |
+| `CHAR(n)` | Fixed-length fields (avoid if possible) | Exactly `n` characters |
+
+<Note>
+`TEXT`, `VARCHAR`, and `CHAR` all use the same internal storage mechanism in PostgreSQL, so there's no performance difference.
+</Note>
+
+## Numeric and Monetary Data
+
+### Monetary Amounts
+
+For monetary values, use `NUMERIC(19, 4)` to avoid floating-point rounding errors:
+
+```sql
+CREATE TABLE finance.transactions (
+    transaction_id UUID PRIMARY KEY,
+    amount NUMERIC(19, 4),
+    currency_code CHAR(3)
+);
+```
+
+**Why NUMERIC(19, 4)?**
+- 19 total digits (sufficient for large amounts)
+- 4 decimal places (handles sub-cent precision)
+- Exact decimal representation (no rounding errors)
+
+### Exchange Rates
+
+For currency exchange rates, use `NUMERIC(19, 14)` for higher precision:
+
+```sql
+CREATE TABLE finance.exchange_rates (
+    from_currency CHAR(3),
+    to_currency CHAR(3),
+    rate NUMERIC(19, 14),
+    effective_date DATE
+);
+```
+
+### Example: Calculating with Monetary Data
+
+```sql
+SELECT 
+    transaction_id,
+    amount,
+    amount * 1.0825 AS amount_with_tax,
+    ROUND(amount * 1.0825, 2) AS amount_with_tax_rounded
+FROM finance.transactions;
+```
+
+<Warning>
+Never use `REAL`, `FLOAT`, or `DOUBLE PRECISION` for monetary data. These floating-point types introduce rounding errors that are unacceptable for financial calculations.
+</Warning>
+
+### Numeric Type Comparison
+
+| Type | Precision | Use Case |
+|------|-----------|----------|
+| `NUMERIC(19, 4)` | Exact, 4 decimal places | Monetary amounts |
+| `NUMERIC(19, 14)` | Exact, 14 decimal places | Exchange rates |
+| `INTEGER` | Exact, no decimals | Counts, IDs |
+| `BIGINT` | Exact, larger range | Large counts |
+| `REAL` | Approximate, 6 decimal digits | ❌ Avoid for money |
+| `DOUBLE PRECISION` | Approximate, 15 decimal digits | ❌ Avoid for money |
+
+## Date and Time Data
+
+### Querying Date Ranges
+
+The most reliable method for querying within date ranges uses the inequality pattern `start <= t < end`:
+
+```sql
+SELECT *
+FROM folio_circulation.loan__t
+WHERE '2023-01-01' <= loan_date AND loan_date < '2024-01-01';
+```
+
+<Steps>
+  <Step title="Use inclusive start with <=">
+    The start date is included: `'2023-01-01' <= loan_date`
+  </Step>
+  
+  <Step title="Use exclusive end with <">
+    The end date is excluded: `loan_date < '2024-01-01'`
+  </Step>
+  
+  <Step title="Combine with AND">
+    Both conditions together: `WHERE start <= date AND date < end`
+  </Step>
+</Steps>
+
+**Why this pattern?**
+- Handles timestamps precisely without worrying about time components
+- Prevents off-by-one errors at boundaries
+- Works correctly with `DATE` and `TIMESTAMP` columns
+- Aligns with interval semantics `[start, end)`
+
+### Date Range Examples
+
+<CodeGroup>
+
+```sql Full Year
+-- All loans in 2023
+SELECT *
+FROM folio_circulation.loan__t
+WHERE '2023-01-01' <= loan_date AND loan_date < '2024-01-01';
+```
+
+```sql Single Month
+-- All loans in March 2023
+SELECT *
+FROM folio_circulation.loan__t
+WHERE '2023-03-01' <= loan_date AND loan_date < '2023-04-01';
+```
+
+```sql Custom Range
+-- Q1 2023
+SELECT *
+FROM folio_circulation.loan__t
+WHERE '2023-01-01' <= loan_date AND loan_date < '2023-04-01';
+```
+
+```sql Open-Ended Range
+-- All loans from 2023 onward
+SELECT *
+FROM folio_circulation.loan__t
+WHERE '2023-01-01' <= loan_date;
+```
+
+</CodeGroup>
+
+### Avoid Common Date Pitfalls
+
+<Warning>
+**Don't use BETWEEN for date ranges with timestamps:**
+
+```sql
+-- ❌ Problematic: Includes all of 2024-01-01
+WHERE loan_date BETWEEN '2023-01-01' AND '2024-01-01'
+
+-- ✅ Correct: Excludes 2024-01-01
+WHERE '2023-01-01' <= loan_date AND loan_date < '2024-01-01'
+```
+
+`BETWEEN` is inclusive on both ends, which can include timestamps from the excluded day.
+</Warning>
+
+### Date Type Recommendations
+
+| Type | Use Case | Example |
+|------|----------|----------|
+| `DATE` | Calendar dates without time | `2023-01-01` |
+| `TIMESTAMP` | Date and time without timezone | `2023-01-01 14:30:00` |
+| `TIMESTAMPTZ` | Date and time with timezone (recommended) | `2023-01-01 14:30:00+00` |
+| `TIME` | Time of day without date | `14:30:00` |
+| `INTERVAL` | Duration or time span | `'2 days 3 hours'` |
+
+<Tip>
+Prefer `TIMESTAMPTZ` (timestamp with time zone) over `TIMESTAMP` for columns that track when events occurred. This ensures correct handling across time zones.
+</Tip>
+
+## UUID (Universally Unique Identifiers)
+
+Metadb uses UUIDs extensively for identifiers.
+
+### Working with UUIDs
+
+```sql
+-- UUIDs in WHERE clauses
+SELECT *
+FROM library.patron
+WHERE id = 'a1b2c3d4-e5f6-4789-0abc-def123456789'::UUID;
+
+-- Generating UUIDs
+INSERT INTO maria.custom_items (id, name)
+VALUES (gen_random_uuid(), 'New Item');
+```
+
+<Note>
+The `__id` column in Metadb tables is a `BIGINT` surrogate key, not a UUID. Don't confuse it with `id` columns from source data, which may be UUIDs.
+</Note>
+
+## Boolean Data
+
+PostgreSQL supports native boolean types:
+
+```sql
+-- Querying boolean columns
+SELECT *
+FROM library.patrongroup__
+WHERE __current;  -- Equivalent to: WHERE __current = true
+
+-- Boolean expressions
+SELECT 
+    id,
+    groupname,
+    __current AS is_current,
+    NOT __current AS is_historical
+FROM library.patrongroup__;
+```
+
+### Boolean Values
+
+| Literal | Type | Notes |
+|---------|------|-------|
+| `TRUE`, `true`, `'t'`, `'true'`, `'y'`, `'yes'`, `'1'` | True | |
+| `FALSE`, `false`, `'f'`, `'false'`, `'n'`, `'no'`, `'0'` | False | |
+| `NULL` | Unknown | Three-valued logic |
+
+## JSON and JSONB
+
+Metadb often works with JSON data from source systems.
+
+### JSONB vs JSON
+
+Always use `JSONB` (binary JSON) rather than `JSON`:
+
+| Feature | JSONB | JSON |
+|---------|-------|------|
+| Storage | Binary, decomposed | Text, exact copy |
+| Indexing | Supported | Limited |
+| Query performance | Fast | Slower |
+| Whitespace preservation | No | Yes |
+| Key order preservation | No | Yes |
+
+<Tip>
+Use `JSONB` unless you specifically need to preserve exact formatting (rare in analytics).
+</Tip>
+
+### Querying JSON Data
+
+```sql
+-- Extract text value
+SELECT jsonb_extract_path_text(jsondata, 'groupname') AS groupname
+FROM library.patrongroup;
+
+-- Extract JSON object
+SELECT jsondata -> 'address' AS address
+FROM library.patron;
+
+-- Extract and cast
+SELECT (jsondata ->> 'age')::INTEGER AS age
+FROM library.patron;
+
+-- Query nested values
+SELECT jsondata -> 'address' ->> 'city' AS city
+FROM library.patron;
+```
+
+### Consider Transformed Tables
+
+Instead of repeatedly extracting JSON fields, use [transformed tables](/guides/querying-data#transformed-tables) for better performance and simpler queries.
+
+## Array Types
+
+PostgreSQL supports array types for any data type:
+
+```sql
+CREATE TABLE maria.reading_lists (
+    list_id INTEGER,
+    patron_id UUID,
+    book_ids UUID[],
+    tags TEXT[]
+);
+
+-- Querying arrays
+SELECT *
+FROM maria.reading_lists
+WHERE 'fiction' = ANY(tags);
+
+-- Array aggregation
+SELECT 
+    patron_id,
+    array_agg(book_id) AS all_books
+FROM maria.reading_history
+GROUP BY patron_id;
+```
+
+## Best Practices Summary
+
+<CardGroup cols={2}>
+  <Card title="Text Data" icon="font">
+    Use `TEXT` for strings; `VARCHAR(n)` only for legacy compatibility
+  </Card>
+  
+  <Card title="Money" icon="dollar-sign">
+    Use `NUMERIC(19, 4)` for amounts; `NUMERIC(19, 14)` for exchange rates
+  </Card>
+  
+  <Card title="Dates" icon="calendar">
+    Use `start <= date AND date < end` pattern for ranges
+  </Card>
+  
+  <Card title="JSON" icon="brackets-curly">
+    Prefer `JSONB` over `JSON`; consider transformed tables
+  </Card>
+</CardGroup>
+
+<Warning>
+**Never use floating-point types (`REAL`, `FLOAT`, `DOUBLE PRECISION`) for monetary data.** Always use `NUMERIC` with appropriate precision.
+</Warning>
+
+## Additional Resources
+
+- [Querying Data Guide](/guides/querying-data) - Learn about table types and metadata columns
+- [PostgreSQL Data Types Documentation](https://www.postgresql.org/docs/current/datatype.html) - Complete PostgreSQL type reference

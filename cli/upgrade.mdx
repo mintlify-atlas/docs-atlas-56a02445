@@ -1,0 +1,291 @@
+---
+title: 'metadb upgrade'
+description: 'Upgrade your Metadb instance to the current version'
+---
+
+## Overview
+
+The `metadb upgrade` command upgrades an existing Metadb instance to match the current version of the Metadb software. This command handles database schema changes, data migrations, and other version-specific updates.
+
+## Syntax
+
+```bash
+metadb upgrade [options]
+```
+
+## When to Use
+
+Run the upgrade command:
+
+- After installing a new version of Metadb
+- Before starting the server after a version update
+- As part of your deployment process when updating Metadb
+
+<Warning>
+  Always stop the Metadb server before running the upgrade command.
+</Warning>
+
+## Options
+
+<ParamField path="-D, --dir" type="string" required>
+  Path to the Metadb data directory to upgrade.
+  
+  ```bash
+  metadb upgrade -D /home/metadb/data
+  ```
+</ParamField>
+
+<ParamField path="--force" type="boolean">
+  Do not prompt for confirmation before starting the upgrade process.
+  
+  ```bash
+  metadb upgrade -D data --force
+  ```
+</ParamField>
+
+<ParamField path="-v, --verbose" type="boolean">
+  Enable verbose output to see detailed upgrade progress.
+  
+  ```bash
+  metadb upgrade -D data --verbose
+  ```
+</ParamField>
+
+<ParamField path="--trace" type="boolean">
+  Enable extremely verbose output for debugging (requires `METADB_DEV=on`).
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+```bash Basic Upgrade
+metadb upgrade -D data
+```
+
+```bash Upgrade with Absolute Path
+metadb upgrade -D /home/metadb/data
+```
+
+```bash Non-Interactive Upgrade
+metadb upgrade -D data --force
+```
+
+```bash Verbose Upgrade
+metadb upgrade -D data --verbose
+```
+</CodeGroup>
+
+## Upgrade Process
+
+When you run the upgrade command:
+
+1. Metadb checks the current instance version
+2. Determines if upgrades are needed
+3. Applies necessary database schema changes
+4. Performs data migrations if required
+5. Updates configuration if needed
+
+## Typical Workflow
+
+### Standard Upgrade Procedure
+
+```bash
+# 1. Stop the running server
+metadb stop -D data
+
+# 2. Backup your data (recommended)
+pg_dump metadb > metadb_backup.sql
+
+# 3. Run the upgrade
+metadb upgrade -D data
+
+# 4. Start the server with the new version
+metadb start -D data -l metadb.log
+```
+
+### Automated Upgrade Script
+
+```bash
+#!/bin/bash
+set -e
+
+DATA_DIR="/home/metadb/data"
+LOG_FILE="/home/metadb/metadb.log"
+
+echo "Stopping Metadb server..."
+metadb stop -D "$DATA_DIR"
+
+echo "Running upgrade..."
+metadb upgrade -D "$DATA_DIR" --force --verbose
+
+echo "Starting Metadb server..."
+nohup metadb start -D "$DATA_DIR" -l "$LOG_FILE" &
+
+echo "Upgrade complete!"
+```
+
+## Upgrade Outcomes
+
+### Already Up to Date
+
+If no upgrade is needed:
+
+```
+metadb: "data" is up to date
+```
+
+### Upgrade Applied
+
+If changes were applied, you'll see progress information about:
+- Schema modifications
+- Data migrations
+- Configuration updates
+
+<Note>
+  The upgrade process may take significant time depending on your database size and the changes required. The database generally remains available to users during most of the upgrade.
+</Note>
+
+## Database Availability
+
+During the upgrade:
+
+- The Metadb server must be stopped
+- The underlying PostgreSQL database typically remains available
+- Most upgrade operations are performed at the database level
+- Some long-running migrations may temporarily impact database performance
+
+## Best Practices
+
+### Before Upgrading
+
+<Steps>
+  <Step title="Backup Your Data">
+    Always create a full backup before upgrading:
+    
+    ```bash
+    pg_dump metadb > metadb_backup_$(date +%Y%m%d).sql
+    ```
+  </Step>
+  
+  <Step title="Check Version Compatibility">
+    Review the release notes for breaking changes:
+    
+    ```bash
+    metadb version
+    ```
+  </Step>
+  
+  <Step title="Test in Staging">
+    If possible, test the upgrade in a non-production environment first.
+  </Step>
+  
+  <Step title="Schedule Maintenance">
+    Plan for potential downtime, especially for major version upgrades.
+  </Step>
+</Steps>
+
+### After Upgrading
+
+<Steps>
+  <Step title="Verify Server Startup">
+    Check that the server starts without errors:
+    
+    ```bash
+    tail -f metadb.log
+    ```
+  </Step>
+  
+  <Step title="Test Connectivity">
+    Connect with psql to verify functionality:
+    
+    ```bash
+    psql -X -h localhost -d metadb -p 8550
+    ```
+  </Step>
+  
+  <Step title="Monitor Performance">
+    Watch for any performance issues after the upgrade.
+  </Step>
+  
+  <Step title="Check Data Sources">
+    Verify that data sources are streaming correctly:
+    
+    ```sql
+    list status;
+    ```
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+### Upgrade Fails
+
+If the upgrade fails:
+
+1. **Check the error message** - Look for specific issues reported
+2. **Review logs** - Check for detailed error information
+3. **Verify database connectivity** - Ensure PostgreSQL is accessible
+4. **Check permissions** - Verify the systemuser has necessary privileges
+5. **Restore from backup** - If needed, restore your backup and try again
+
+### Version Incompatibility
+
+If upgrading from a very old version:
+
+- You may need to upgrade incrementally through intermediate versions
+- Check release notes for migration paths
+- Contact Metadb support for guidance
+
+### Long-Running Upgrades
+
+For large databases:
+
+- Upgrade duration depends on data volume
+- Monitor progress with `--verbose` flag
+- Don't interrupt the process
+- Plan adequate maintenance windows
+
+## Rollback Procedure
+
+If you need to rollback after an upgrade:
+
+```bash
+# 1. Stop the server
+metadb stop -D data
+
+# 2. Restore from backup
+psql metadb < metadb_backup.sql
+
+# 3. Reinstall previous Metadb version
+# Follow build instructions for the older version
+
+# 4. Start the server with the old version
+metadb start -D data -l metadb.log
+```
+
+<Warning>
+  Rolling back may result in data loss if new data was written after the upgrade. Always test upgrades in staging first.
+</Warning>
+
+## Version Information
+
+Check your current Metadb version:
+
+```bash
+metadb version
+```
+
+Example output:
+```
+metadb version 1.4.0
+```
+
+## Additional Resources
+
+- Review release notes for version-specific upgrade information
+- Check the GitHub repository for known issues
+- Backup the `metadb.conf` file in your data directory
+
+<Note>
+  The upgrade command is idempotent - you can safely run it multiple times. If the instance is already up to date, no changes will be made.
+</Note>

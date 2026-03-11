@@ -1,0 +1,145 @@
+---
+title: "Introduction"
+description: "Metadb is a system for synchronizing databases for analytics applications with streaming data sources, data transforms, and historical tracking."
+---
+
+<div style={{background: 'linear-gradient(135deg, #5697e2 0%, #91bced 100%)', padding: '3rem 2rem', borderRadius: '8px', color: 'white', marginBottom: '2rem'}}>
+  <h1 style={{fontSize: '48px', fontWeight: '700', marginBottom: '1rem', color: 'white'}}>Metadb</h1>
+  <p style={{fontSize: '20px', marginBottom: '2rem', opacity: '0.95'}}>
+    A powerful system for synchronizing databases for analytics applications with continuous data streaming, transforms, and historical tracking.
+  </p>
+  <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap'}}>
+    <a href="/quickstart" style={{background: '#1a73e8', color: 'white', padding: '0.75rem 1.5rem', borderRadius: '4px', textDecoration: 'none', fontWeight: '600'}}>
+      Get Started
+    </a>
+    <a href="https://github.com/metadb-project/metadb" style={{background: 'transparent', color: 'white', padding: '0.75rem 1.5rem', borderRadius: '4px', textDecoration: 'none', fontWeight: '600', border: '2px solid white'}}>
+      View on GitHub
+    </a>
+  </div>
+</div>
+
+## What is Metadb?
+
+Metadb extends PostgreSQL with features specifically designed for analytics workloads. It continuously synchronizes data from external sources (like transaction-processing databases or sensor networks) and maintains both current state and complete historical records.
+
+The system is built for scenarios where you need to:
+- Track how data changes over time
+- Query historical states at any point
+- Transform and flatten JSON or MARC data automatically
+- Support multiple concurrent data sources
+- Maintain a PostgreSQL-compatible query interface
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Continuous Synchronization" icon="arrows-rotate">
+    Stream data from Kafka sources with automatic schema detection and type inference
+  </Card>
+  <Card title="Historical Tracking" icon="clock-rotate-left">
+    Every row includes temporal metadata (__start, __end, __current) for point-in-time queries
+  </Card>
+  <Card title="Data Transformation" icon="wand-magic-sparkles">
+    Automatically flatten JSON objects and arrays into queryable columns
+  </Card>
+  <Card title="PostgreSQL Compatible" icon="database">
+    Query using standard SQL through a PostgreSQL-compatible interface
+  </Card>
+  <Card title="User Workspaces" icon="folder-tree">
+    Individual schemas for each user to create tables and save query results
+  </Card>
+  <Card title="Access Control" icon="shield-halved">
+    Granular privileges that persist across table recreations
+  </Card>
+</CardGroup>
+
+## How It Works
+
+<Steps>
+  <Step title="Configure a Data Source">
+    Define a Kafka data source with connection settings and schema filters:
+    ```sql
+    create data source sensor type kafka options (
+        brokers 'kafka:29092',
+        topics '^metadb_sensor_1\.',
+        consumer_group 'metadb_sensor_1_1',
+        add_schema_prefix 'sensor_'
+    );
+    ```
+  </Step>
+  
+  <Step title="Stream Data Automatically">
+    Metadb reads change events from Kafka and creates tables automatically. Each table includes metadata columns for historical tracking.
+  </Step>
+  
+  <Step title="Query Current and Historical Data">
+    Query current data using base tables, or access complete history using main tables:
+    ```sql
+    -- Current records only
+    select * from library.patrongroup;
+    
+    -- All historical records
+    select * from library.patrongroup__;
+    ```
+  </Step>
+  
+  <Step title="Transform Complex Data">
+    Configure JSON transformations to extract nested fields into columns:
+    ```sql
+    create data mapping for json
+        from table library.inventory__ column jsondata path '$'
+        to 't';
+    ```
+  </Step>
+</Steps>
+
+## Use Cases
+
+<AccordionGroup>
+  <Accordion title="Library Management Analytics">
+    Track circulation patterns, patron behavior, and collection usage over time. Metadb was designed with FOLIO library systems integration in mind.
+  </Accordion>
+  
+  <Accordion title="Time-Series Analysis">
+    Query data as it existed at any point in time. Perfect for auditing, compliance reporting, and understanding how metrics evolved.
+  </Accordion>
+  
+  <Accordion title="Data Warehouse Sync">
+    Keep an analytics database continuously synchronized with production systems without impacting source database performance.
+  </Accordion>
+  
+  <Accordion title="Multi-Source Integration">
+    Combine data from multiple sources into unified tables using the __origin column to track provenance.
+  </Accordion>
+</AccordionGroup>
+
+## Architecture
+
+Metadb sits between your data sources and analytics users:
+
+1. **Source Database** → PostgreSQL with logical decoding enabled
+2. **Kafka Connect/Debezium** → Captures change events from source
+3. **Kafka** → Streams change events
+4. **Metadb** → Processes events and maintains synchronized database
+5. **PostgreSQL** → Stores current and historical data
+6. **Analytics Users** → Query via PostgreSQL-compatible interface
+
+<Note>
+  Metadb is not a database system itself — it manages data in PostgreSQL and provides a PostgreSQL-compatible query interface on port 8550 (default).
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+    Get Metadb up and running in minutes
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Build and configure Metadb for your environment
+  </Card>
+  <Card title="Core Concepts" icon="book-open" href="/concepts/data-sources">
+    Learn about data sources, table types, and transformations
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/cli/overview">
+    Explore all available commands
+  </Card>
+</CardGroup>

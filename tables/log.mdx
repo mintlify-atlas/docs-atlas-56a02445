@@ -1,0 +1,221 @@
+---
+title: "metadb.log"
+description: "System table storing all Metadb log messages"
+---
+
+## Overview
+
+The `metadb.log` table stores logging information for the entire Metadb system. This table contains all log messages with their timestamps and severity levels, providing a complete audit trail of system activity.
+
+<Note>
+  For quick access to recent logs, use the `mdblog()` function instead. The `metadb.log` table is useful when you need to query historical logs with complex filtering.
+</Note>
+
+## Schema
+
+<ResponseField name="log_time" type="timestamptz(3)">
+  The timestamp when the log entry was written, with millisecond precision
+</ResponseField>
+
+<ResponseField name="error_severity" type="text">
+  The severity level of the log message. Values include (from least to most severe):
+  - **INFO** - Informational messages about normal operations
+  - **WARNING** - Potential issues that don't prevent operation
+  - **ERROR** - Errors affecting specific operations
+  - **FATAL** - Critical errors that may cause system shutdown
+</ResponseField>
+
+<ResponseField name="message" type="text">
+  The complete log message text
+</ResponseField>
+
+## Usage
+
+### Query Recent Logs
+
+```sql
+select * from metadb.log
+where log_time > now() - interval '1 hour'
+order by log_time desc;
+```
+
+### Example Output
+
+```
+          log_time          | error_severity |                    message                     
+----------------------------+----------------+------------------------------------------------
+ 2024-03-11 10:45:23.456-05 | INFO           | Stream processor checkpoint completed
+ 2024-03-11 10:30:15.123-05 | WARNING        | Kafka consumer lag increasing
+ 2024-03-11 10:15:42.789-05 | ERROR          | Failed to connect to broker kafka:29092
+ 2024-03-11 10:00:00.000-05 | INFO           | Data source 'sensor' synchronization started
+(4 rows)
+```
+
+## Use Cases
+
+<AccordionGroup>
+  <Accordion title="Find All Errors in Date Range">
+    Query all error and fatal messages within a specific time period:
+    
+    ```sql
+    select log_time, error_severity, message
+    from metadb.log
+    where log_time between '2024-03-11 00:00:00' and '2024-03-11 23:59:59'
+      and error_severity in ('ERROR', 'FATAL')
+    order by log_time;
+    ```
+  </Accordion>
+  
+  <Accordion title="Search Logs by Pattern">
+    Find log entries matching specific keywords or patterns:
+    
+    ```sql
+    select log_time, error_severity, message
+    from metadb.log
+    where message ilike '%snapshot%'
+      and log_time > now() - interval '7 days'
+    order by log_time desc;
+    ```
+  </Accordion>
+  
+  <Accordion title="Count Errors by Severity">
+    Get a summary of log entries by severity level:
+    
+    ```sql
+    select 
+      error_severity,
+      count(*) as total,
+      min(log_time) as first_occurrence,
+      max(log_time) as last_occurrence
+    from metadb.log
+    where log_time > now() - interval '24 hours'
+    group by error_severity
+    order by 
+      case error_severity
+        when 'FATAL' then 1
+        when 'ERROR' then 2
+        when 'WARNING' then 3
+        when 'INFO' then 4
+      end;
+    ```
+  </Accordion>
+  
+  <Accordion title="Monitor Specific Data Source">
+    Track log messages related to a specific data source:
+    
+    ```sql
+    select log_time, error_severity, message
+    from metadb.log
+    where message like '%source "folio"%'
+      and log_time > now() - interval '1 hour'
+    order by log_time desc;
+    ```
+  </Accordion>
+  
+  <Accordion title="Export Logs for Analysis">
+    Export logs to a file for external analysis:
+    
+    ```sql
+    copy (
+      select log_time, error_severity, message
+      from metadb.log
+      where log_time > now() - interval '7 days'
+      order by log_time
+    ) to '/tmp/metadb_logs.csv' with csv header;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Severity Levels Explained
+
+<ResponseField name="INFO">
+  Normal operational messages that indicate successful operations or state changes:
+  - Stream processor started/stopped
+  - Data source synchronization events
+  - Checkpoint completions
+  - User management actions
+</ResponseField>
+
+<ResponseField name="WARNING">
+  Potential issues that should be monitored but don't prevent operation:
+  - High memory or CPU usage
+  - Increasing consumer lag
+  - Slow query performance
+  - Connection retries
+</ResponseField>
+
+<ResponseField name="ERROR">
+  Errors that affect specific operations but don't crash the system:
+  - Connection failures
+  - Query failures
+  - Data type conversion errors
+  - Invalid configuration
+</ResponseField>
+
+<ResponseField name="FATAL">
+  Critical errors that may cause system shutdown or significant data loss:
+  - Database connection loss
+  - Unrecoverable stream processing errors
+  - Critical configuration failures
+</ResponseField>
+
+## Indexing and Performance
+
+The `metadb.log` table can grow large over time. For better query performance:
+
+```sql
+-- Always filter by log_time when possible
+select * from metadb.log
+where log_time > now() - interval '1 day'
+  and error_severity = 'ERROR';
+
+-- Use indexed columns in WHERE clause
+select * from metadb.log
+where log_time between '2024-03-10' and '2024-03-11'
+order by log_time;
+```
+
+<Warning>
+  The `metadb.log` table is managed automatically by Metadb. Do not insert, update, or delete rows manually. Log rotation and retention policies may be configured at the system level.
+</Warning>
+
+## Comparison with mdblog()
+
+Use `mdblog()` function for:
+- Quick access to recent logs (last 1-24 hours)
+- Simple time-based filtering
+- Interactive troubleshooting
+
+Use `metadb.log` table for:
+- Complex queries with multiple conditions
+- Historical log analysis beyond 24 hours
+- Aggregations and statistical analysis
+- Exporting logs to external systems
+
+```sql
+-- Using mdblog() function (simpler)
+select * from mdblog('1 hour');
+
+-- Using metadb.log table (more flexible)
+select * from metadb.log
+where log_time > now() - interval '1 hour'
+  and message like '%kafka%'
+order by log_time desc;
+```
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="mdblog() Function" icon="function" href="/functions/monitoring">
+    Quick access to recent log messages
+  </Card>
+  <Card title="ps() Function" icon="list-check" href="/functions/monitoring">
+    Monitor currently running queries
+  </Card>
+  <Card title="metadb.table_update" icon="clock" href="/tables/table-update">
+    Track table update timing and performance
+  </Card>
+  <Card title="Monitoring Functions" icon="chart-line" href="/functions/monitoring">
+    Query logs and processes programmatically
+  </Card>
+</CardGroup>

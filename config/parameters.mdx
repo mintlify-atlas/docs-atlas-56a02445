@@ -1,0 +1,134 @@
+---
+title: 'Configuration parameters'
+description: 'Server configuration parameters for tuning Metadb performance and behavior'
+keywords: ['configuration', 'parameters', 'settings', 'server', 'tuning']
+---
+
+Metadb provides several configuration parameters to control server behavior and performance. You can modify these parameters using the `alter system` command.
+
+<Note>
+Some parameters require restarting the server before they take effect.
+</Note>
+
+## Viewing configuration
+
+To view current configuration settings:
+
+```sql
+list config;
+```
+
+## Setting parameters
+
+Use the `alter system` command to change a configuration parameter:
+
+```sql
+alter system set parameter_name = 'value';
+```
+
+## Available parameters
+
+### checkpoint_segment_size
+
+<ParamField path="checkpoint_segment_size" type="string" default="3000">
+  Sets the maximum number of change events that will be processed before a checkpoint occurs.
+</ParamField>
+
+<Warning>
+The server must be restarted for this parameter to take effect.
+</Warning>
+
+**Example:**
+
+```sql
+alter system set checkpoint_segment_size = '5000';
+```
+
+Increasing this value can improve throughput for high-volume data sources by reducing the frequency of checkpoint operations.
+
+### external_sql_folio
+
+<ParamField path="external_sql_folio" type="string" default="">
+  Sets the Git reference in the folio-analytics repository to be used for running external SQL.
+</ParamField>
+
+When set to an empty string (default), running external SQL is disabled.
+
+**Example:**
+
+```sql
+alter system set external_sql_folio = 'refs/tags/v1.8.0';
+```
+
+This parameter allows you to specify which version of the folio-analytics queries should be executed automatically.
+
+<Accordion title="Git reference formats">
+  You can use various Git reference formats:
+  - Tags: `refs/tags/v1.8.0`
+  - Branches: `refs/heads/main`
+  - Commit SHA: Full 40-character commit hash
+</Accordion>
+
+### external_sql_reshare
+
+<ParamField path="external_sql_reshare" type="string" default="">
+  Sets the Git reference in the folio-reshare repository to be used for running external SQL.
+</ParamField>
+
+When set to an empty string (default), running external SQL is disabled.
+
+**Example:**
+
+```sql
+alter system set external_sql_reshare = 'refs/tags/v2.1.0';
+```
+
+This parameter works the same way as `external_sql_folio` but for the reshare repository. See [External SQL directives](/config/external-sql) for more information on configuring external SQL execution.
+
+### max_poll_interval
+
+<ParamField path="max_poll_interval" type="string" default="1800000">
+  Sets a timeout in milliseconds for the interval between polls of a Kafka data source, during which change events are processed.
+</ParamField>
+
+<Warning>
+The server must be restarted for this parameter to take effect.
+</Warning>
+
+**Example:**
+
+```sql
+alter system set max_poll_interval = '3600000';
+```
+
+The default value is 1,800,000 milliseconds (30 minutes). Increase this value if you have long-running processing operations that need more time between Kafka polls.
+
+## Parameter types
+
+<Note>
+All configuration parameter values are specified as string constants, even for numeric values.
+</Note>
+
+## Restart requirements
+
+The following parameters require a server restart to take effect:
+
+- `checkpoint_segment_size`
+- `max_poll_interval`
+
+After changing these parameters, you must:
+
+<Steps>
+  <Step title="Stop the server">
+    ```bash
+    metadb stop
+    ```
+  </Step>
+  <Step title="Start the server">
+    ```bash
+    metadb start
+    ```
+  </Step>
+</Steps>
+
+Parameters that don't require a restart take effect immediately.
