@@ -1,0 +1,130 @@
+{
+  "projectType": "data-platform",
+  "projectName": "Metadb",
+  "projectDescription": "A system for synchronizing databases for analytics applications with streaming data sources, data transforms, and historical tracking.",
+  "theme": "sequoia",
+  "primaryColor": "#5697e2",
+  "lightColor": "#91bced",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/data-sources",
+              "concepts/table-types",
+              "concepts/historical-data",
+              "concepts/transformations"
+            ]
+          },
+          {
+            "group": "User Guide",
+            "pages": [
+              "guides/querying-data",
+              "guides/user-workspaces",
+              "guides/creating-reports",
+              "guides/data-types"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "admin/system-requirements",
+              "admin/installation-setup",
+              "admin/configuration",
+              "admin/kafka-data-sources",
+              "admin/user-management",
+              "admin/resynchronization",
+              "admin/backups-upgrades"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "CLI Commands",
+            "pages": [
+              "cli/overview",
+              "cli/init",
+              "cli/start-stop",
+              "cli/sync-endsync",
+              "cli/upgrade"
+            ]
+          },
+          {
+            "group": "SQL Extensions",
+            "pages": [
+              "sql/data-sources",
+              "sql/data-mappings",
+              "sql/data-origins",
+              "sql/user-management",
+              "sql/access-control",
+              "sql/system-commands"
+            ]
+          },
+          {
+            "group": "System Functions",
+            "pages": [
+              "functions/overview",
+              "functions/system-info",
+              "functions/monitoring"
+            ]
+          },
+          {
+            "group": "System Tables",
+            "pages": [
+              "tables/base-table",
+              "tables/log",
+              "tables/table-update"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "config/parameters",
+              "config/external-sql"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Continuous database synchronization from Kafka data sources",
+    "Historical data tracking with temporal queries",
+    "Automatic JSON and MARC data transformation",
+    "PostgreSQL-compatible query interface",
+    "User workspaces and granular access control",
+    "Built-in system monitoring and logging"
+  ],
+  "publicApiSurface": [
+    "metadb init - Initialize a new Metadb instance",
+    "metadb start - Start the Metadb server",
+    "metadb stop - Stop the Metadb server",
+    "metadb upgrade - Upgrade Metadb to current version",
+    "metadb sync - Begin data source synchronization",
+    "metadb endsync - Complete synchronization and cleanup",
+    "create data source - Define external data source",
+    "create data mapping - Configure data transformation",
+    "create user - Create database user with workspace",
+    "grant access - Enable data access privileges",
+    "alter table - Modify table definitions",
+    "mdbversion() - Get Metadb version",
+    "mdblog(interval) - Retrieve system logs",
+    "ps() - Monitor query processes",
+    "mdbusers() - List registered users"
+  ]
+}
